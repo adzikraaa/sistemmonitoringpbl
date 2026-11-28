@@ -327,9 +327,17 @@
         <p class="figma-card-subtitle">Perubahan berlaku untuk seluruh kelas, kelompok, dan dosen.</p>
 
         @if($periodeAktif)
+        @php
+            $isEditOld = old('_form_mode') === 'edit';
+            $namaSemesterEdit = $isEditOld ? (string) old('nama_periode', '') : $periodeAktif->namaSemester();
+            $tahunAkademikEdit = $isEditOld ? (string) old('tahun_akademik', '') : $periodeAktif->tahun_akademik;
+            $tanggalMulaiEdit = $isEditOld ? (string) old('tanggal_mulai', '') : $periodeAktif->tanggal_mulai->format('Y-m-d');
+            $tanggalSelesaiEdit = $isEditOld ? (string) old('tanggal_selesai', '') : $periodeAktif->tanggal_selesai->format('Y-m-d');
+        @endphp
         <form action="{{ route('koordinator.periode.update', $periodeAktif->id) }}" method="POST">
             @csrf
-            @method('PUT') 
+            @method('PUT')
+            <input type="hidden" name="_form_mode" value="edit">
 
             <div style="font-size: 10.5px; font-weight: 700; letter-spacing: 0.1em; color: var(--sim-text-light); text-transform: uppercase; margin-bottom: 12px;">
                 SEMESTER UTAMA
@@ -339,24 +347,24 @@
                 <div class="figma-form-group" style="margin: 0;">
                     <label class="figma-form-label">Nama semester</label>
                     <select name="nama_periode" class="figma-input-select" required>
-                        <option value="Ganjil" {{ old('nama_periode', $periodeAktif->namaSemester()) === 'Ganjil' ? 'selected' : '' }}>Ganjil</option>
-                        <option value="Genap" {{ old('nama_periode', $periodeAktif->namaSemester()) === 'Genap' ? 'selected' : '' }}>Genap</option>
+                        <option value="Ganjil" {{ $namaSemesterEdit === 'Ganjil' ? 'selected' : '' }}>Ganjil</option>
+                        <option value="Genap" {{ $namaSemesterEdit === 'Genap' ? 'selected' : '' }}>Genap</option>
                     </select>
                 </div>
                 <div class="figma-form-group" style="margin: 0;">
                     <label class="figma-form-label">Tahun akademik</label>
-                    <input type="text" name="tahun_akademik" value="{{ old('tahun_akademik', $periodeAktif->tahun_akademik) }}" placeholder="Contoh: 2026/2027" class="figma-input" required>
+                    <input type="text" name="tahun_akademik" value="{{ $tahunAkademikEdit }}" placeholder="Contoh: 2026/2027" class="figma-input" required>
                 </div>
             </div>
 
             <div class="figma-form-row">
                 <div class="figma-form-group" style="margin: 0;">
                     <label class="figma-form-label">Tanggal mulai</label>
-                    <input type="date" name="tanggal_mulai" value="{{ old('tanggal_mulai', $periodeAktif->tanggal_mulai->format('Y-m-d')) }}" class="figma-input" required>
+                    <input type="date" name="tanggal_mulai" value="{{ $tanggalMulaiEdit }}" class="figma-input" required>
                 </div>
                 <div class="figma-form-group" style="margin: 0;">
                     <label class="figma-form-label">Tanggal selesai</label>
-                    <input type="date" name="tanggal_selesai" value="{{ old('tanggal_selesai', $periodeAktif->tanggal_selesai->format('Y-m-d')) }}" class="figma-input" required>
+                    <input type="date" name="tanggal_selesai" value="{{ $tanggalSelesaiEdit }}" class="figma-input" required>
                 </div>
             </div>
 
@@ -394,7 +402,7 @@
                     <span></span>
                 @endif
 
-                <div style="display: flex; items-center; gap: 10px;">
+                <div style="display: flex; align-items: center; gap: 10px;">
                     <!-- DIPERBAIKI: Menggunakan window.location.reload() agar tombol batal mereset form -->
                     <button type="button" class="btn-figma-outline" onclick="window.location.reload();">Batal</button>
                     <button type="submit" class="btn-figma-primary">
@@ -470,7 +478,7 @@
                         {{ $row->labelPeriode() }}
                     </td>
                     <td style="color: var(--sim-text-muted);">
-                        {{ $row->tanggal_mulai->format('d M Y') }} – {{ $row->tanggal_selesai->format('d M Y') }}
+                        {{ $row->tanggal_mulai->locale('id')->translatedFormat('d M Y') }} - {{ $row->tanggal_selesai->locale('id')->translatedFormat('d M Y') }}
                     </td>
                     <td>
                         @if($row->is_aktif)
@@ -509,6 +517,14 @@
 </div>
 
 {{-- ═══════════ Modal Tambah Semester ═══════════ --}}
+@php
+    $isCreateOld = old('_form_mode') === 'create';
+    $namaSemesterModal = $isCreateOld ? (string) old('nama_periode', '') : '';
+    $tahunAkademikModal = $isCreateOld ? (string) old('tahun_akademik', '') : '';
+    $tanggalMulaiModal = $isCreateOld ? (string) old('tanggal_mulai', '') : '';
+    $tanggalSelesaiModal = $isCreateOld ? (string) old('tanggal_selesai', '') : '';
+    $isAktifModal = $isCreateOld && (bool) old('is_aktif');
+@endphp
 <div id="modal-tambah-semester" class="figma-modal-overlay">
     <div class="figma-modal" role="dialog" aria-modal="true">
         <h3 style="font-family: 'DM Serif Display', Georgia, serif; font-size: 24px; font-weight: 400; color: var(--sim-brown-dark); margin: 0 0 6px 0;">
@@ -517,8 +533,8 @@
         <p style="font-size: 13px; color: var(--sim-text-muted); margin: 0 0 20px 0;">
             Buat semester baru untuk kalender akademik PBL.
         </p>
-        @if($errors->any() && old('_form_mode') === 'create')
-            <div class="figma-alert figma-alert--error" style="margin-bottom: 16px;">
+        @if($errors->any() && $isCreateOld)
+            <div id="modal-tambah-error" class="figma-alert figma-alert--error" style="margin-bottom: 16px;">
                 <span>{{ $errors->first() }}</span>
             </div>
         @endif
@@ -530,30 +546,30 @@
             <div class="figma-form-group">
                 <label class="figma-form-label">Nama Semester <span style="color:#DC2626">*</span></label>
                 <select name="nama_periode" class="figma-input-select" required>
-                    <option value="" disabled selected>-- Pilih Semester --</option>
-                    <option value="Ganjil" {{ old('nama_periode') == 'Ganjil' ? 'selected' : '' }}>Ganjil</option>
-                    <option value="Genap" {{ old('nama_periode') == 'Genap' ? 'selected' : '' }}>Genap</option>
+                    <option value="" disabled {{ $namaSemesterModal === '' ? 'selected' : '' }}>-- Pilih Semester --</option>
+                    <option value="Ganjil" {{ $namaSemesterModal === 'Ganjil' ? 'selected' : '' }}>Ganjil</option>
+                    <option value="Genap" {{ $namaSemesterModal === 'Genap' ? 'selected' : '' }}>Genap</option>
                 </select>
             </div>
 
             <div class="figma-form-group">
                 <label class="figma-form-label">Tahun Akademik <span style="color:#DC2626">*</span></label>
-                <input type="text" name="tahun_akademik" value="{{ old('tahun_akademik') }}" placeholder="cth: 2026/2027" class="figma-input" required>
+                <input type="text" name="tahun_akademik" value="{{ $tahunAkademikModal }}" placeholder="cth: 2026/2027" class="figma-input" required>
             </div>
 
             <div class="figma-form-row">
                 <div class="figma-form-group" style="margin: 0;">
                     <label class="figma-form-label">Tanggal Mulai <span style="color:#DC2626">*</span></label>
-                    <input type="date" name="tanggal_mulai" value="{{ old('tanggal_mulai') }}" class="figma-input" required>
+                    <input type="date" name="tanggal_mulai" value="{{ $tanggalMulaiModal }}" class="figma-input" required>
                 </div>
                 <div class="figma-form-group" style="margin: 0;">
                     <label class="figma-form-label">Tanggal Selesai <span style="color:#DC2626">*</span></label>
-                    <input type="date" name="tanggal_selesai" value="{{ old('tanggal_selesai') }}" class="figma-input" required>
+                    <input type="date" name="tanggal_selesai" value="{{ $tanggalSelesaiModal }}" class="figma-input" required>
                 </div>
             </div>
 
             <div style="display: flex; align-items: center; gap: 8px; margin-top: 14px;">
-                <input type="checkbox" name="is_aktif" id="is_aktif_baru" value="1" {{ old('is_aktif') ? 'checked' : '' }}>
+                <input type="checkbox" name="is_aktif" id="is_aktif_baru" value="1" {{ $isAktifModal ? 'checked' : '' }}>
                 <label for="is_aktif_baru" style="font-size: 12.5px; font-weight: 600; color: var(--sim-brown-dark);">Langsung jadikan semester aktif</label>
             </div>
 
@@ -579,10 +595,26 @@
     function closeModalTambah() {
         const modal = document.getElementById('modal-tambah-semester');
         const form = document.getElementById('form-tambah-semester');
+        const errorBox = document.getElementById('modal-tambah-error');
 
-        // Reset seluruh form (termasuk dropdown & input) saat modal ditutup/dibatal
+        // Kosongkan input & pesan error validasi saat modal ditutup/dibatalkan
         if (form) {
             form.reset();
+            const selectNama = form.querySelector('select[name="nama_periode"]');
+            const inputTahun = form.querySelector('input[name="tahun_akademik"]');
+            const inputMulai = form.querySelector('input[name="tanggal_mulai"]');
+            const inputSelesai = form.querySelector('input[name="tanggal_selesai"]');
+            const checkboxAktif = form.querySelector('input[name="is_aktif"]');
+
+            if (selectNama) selectNama.value = '';
+            if (inputTahun) inputTahun.value = '';
+            if (inputMulai) inputMulai.value = '';
+            if (inputSelesai) inputSelesai.value = '';
+            if (checkboxAktif) checkboxAktif.checked = false;
+        }
+
+        if (errorBox) {
+            errorBox.style.display = 'none';
         }
 
         modal.classList.remove('open');
