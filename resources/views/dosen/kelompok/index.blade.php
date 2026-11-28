@@ -65,7 +65,7 @@
     </div>
 
     <!-- Filter & Search Bar -->
-    <form method="GET" action="{{ route('dosen.kelompok') }}" class="mb-6">
+    <form id="filterKelompokForm" method="GET" action="{{ route('dosen.kelompok') }}" class="mb-6">
         <div class="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
             <!-- Input Search -->
             <div class="relative w-full md:w-1/2">
@@ -74,10 +74,12 @@
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
                     </svg>
                 </span>
-                <input type="text"
+                <input id="searchKelompokInput"
+                       type="text"
                        name="search"
                        value="{{ request('search') }}"
-                       placeholder="Cari nama kelompok atau proyek..."
+                       autocomplete="off"
+                       placeholder="Cari nama kelompok, proyek, atau anggota..."
                        class="w-full pl-10 pr-8 py-2.5 bg-white border border-[#E4DED5] rounded-xl text-xs text-[#1F1F1F] placeholder-[#9C9288] focus:outline-none focus:border-[#2F5C4A]">
                 @if(request('search'))
                     <a href="{{ route('dosen.kelompok', request()->except('search', 'page')) }}"
@@ -87,11 +89,14 @@
             </div>
 
             <!-- Select Filters -->
+            @php
+                $aktifKelasFilter = $selectedKelas ?? request('kelas', '');
+            @endphp
             <div class="flex items-center gap-3 flex-wrap">
                 <select name="kelas" onchange="this.form.submit()" class="bg-white border border-[#E4DED5] text-[#1F1F1F] text-xs font-medium rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-[#2F5C4A] cursor-pointer">
                     <option value="">Semua Kelas</option>
-                    @foreach(($daftarKelas ?? ['SIB 3A', 'SIB 3B']) as $kls)
-                        <option value="{{ $kls }}" {{ request('kelas') == $kls ? 'selected' : '' }}>{{ $kls }}</option>
+                    @foreach(($daftarKelas ?? []) as $kls)
+                        <option value="{{ $kls }}" {{ $aktifKelasFilter === $kls ? 'selected' : '' }}>{{ $kls }}</option>
                     @endforeach
                 </select>
 
@@ -113,8 +118,10 @@
                 $statusClass = match($item->status ?? 'Berjalan') {
                     'Review'    => 'bg-[#FFF7ED] text-[#C2410C] border-[#FED7AA]',
                     'Terlambat' => 'bg-[#FDF2F2] text-[#B91C1C] border-[#FECACA]',
+                    'Selesai'   => 'bg-[#F3EFEA] text-[#5C534B] border-[#DED6CA]',
                     default     => 'bg-[#EAF3EC] text-[#2F5C4A] border-[#C6DFC8]',
                 };
+                $tanggalAktivitas = $item->aktivitas_terakhir ?? $item->updated_at;
             @endphp
 
             <div class="bg-white border border-[#E4DED5] rounded-2xl p-6 shadow-2xs hover:shadow-md transition-shadow flex flex-col justify-between">
@@ -136,7 +143,7 @@
                                         </span>
                                     @endif
                                 </div>
-                                <p class="text-xs text-[#7D746D] mt-0.5">{{ $item->judul_proyek ?? 'Sistem Informasi Monitoring PBL' }}</p>
+                                <p class="text-xs text-[#7D746D] mt-0.5">{{ $item->judul_proyek ?? 'Belum ada judul proyek' }}</p>
                             </div>
                         </div>
 
@@ -157,12 +164,12 @@
                         </div>
                         <div>
                             <span class="text-[#8C7A6B] text-[11px] block mb-0.5">Aktivitas terakhir</span>
-                            <span class="font-bold text-[#1F1F1F]">{{ $item->updated_at ? $item->updated_at->format('d M Y') : '-' }}</span>
+                            <span class="font-bold text-[#1F1F1F]">{{ $tanggalAktivitas ? $tanggalAktivitas->locale('id')->translatedFormat('d M Y') : '-' }}</span>
                         </div>
                     </div>
 
                     <!-- Progress Bar -->
-                    <div class="mb-5">
+                    <div class="mb-4">
                         <div class="flex justify-between text-xs mb-1.5">
                             <span class="text-[#7D746D]">Ringkasan catatan</span>
                             <span class="font-bold text-[#1F1F1F]">{{ $item->progress ?? 0 }}%</span>
@@ -171,10 +178,27 @@
                             <div class="bg-[#2F5C4A] h-1.5 rounded-full" style="width: {{ $item->progress ?? 0 }}%"></div>
                         </div>
                     </div>
+
+                    @if($item->pengingat_terakhir)
+                        <div class="mb-4 px-3 py-2 rounded-xl bg-[#F8F5EF] border border-[#E6DEC8] flex items-center justify-between gap-2 text-[11px] text-[#6E5B3E]">
+                            <span>
+                                <strong>Sudah diingatkan</strong> ({{ $item->jumlah_pengingat }}x)
+                            </span>
+                            <span class="text-[#8C7A6B]">
+                                {{ $item->pengingat_terakhir->created_at?->locale('id')->translatedFormat('d M Y, H:i') }}
+                            </span>
+                        </div>
+                    @endif
                 </div>
 
-                {{-- Tombol Detail --}}
-                <div class="text-right">
+                {{-- Tombol Aksi Kartu --}}
+                <div class="flex items-center justify-between gap-2 pt-1">
+                    <button type="button"
+                            onclick="openModalPengingat(@js($item->nama_kelompok))"
+                            class="inline-flex items-center justify-center px-3.5 py-2 bg-white hover:bg-[#FBF9F5] text-[#4A433D] border border-[#DED6CA] text-xs font-semibold rounded-lg transition-colors cursor-pointer">
+                        {{ $item->pengingat_terakhir ? 'Ingatkan lagi' : 'Kirim pengingat' }}
+                    </button>
+
                     <a href="{{ route('dosen.kelompok.show', $item->id) }}" class="inline-flex items-center justify-center px-4 py-2 bg-[#2F5C4A] hover:bg-[#234739] text-white text-xs font-semibold rounded-lg transition-colors">
                         Lihat detail &rarr;
                     </a>
@@ -197,7 +221,12 @@
         </div>
     @endif
 
-    <!-- Alert Catatan Bimbingan Aktif -->
+    @php
+        $opsiPengingat = $daftarKelompokPengingat ?? collect($kelompokList->items());
+        $defaultTargetNama = $sinyalPengingat['kelompok_nama'] ?? ($opsiPengingat->first()->nama_kelompok ?? '');
+    @endphp
+
+    <!-- Alert Catatan Bimbingan Aktif (Dinamis sesuai data kelompok dosen) -->
     <div class="bg-[#2B221D] text-white p-4 sm:p-5 rounded-2xl flex items-center justify-between gap-4 flex-wrap">
         <div class="flex items-center gap-3.5">
             <div class="w-9 h-9 rounded-xl bg-[#3D312A] border border-[#52433A] flex items-center justify-center text-[#E3C184] font-bold flex-shrink-0">
@@ -207,12 +236,54 @@
             </div>
             <div>
                 <span class="text-[10px] uppercase tracking-wider text-[#B8A99A] font-bold block">CATATAN BIMBINGAN AKTIF</span>
-                <p class="text-xs text-[#F3EFEA] mt-0.5"><strong>Sinyal perhatian:</strong> Kelompok 02 memerlukan review berkala pada logbook sprint 3.</p>
+                <p class="text-xs text-[#F3EFEA] mt-0.5">
+                    @if(!empty($sinyalPengingat['judul']))
+                        <strong>{{ $sinyalPengingat['judul'] }}:</strong> {{ $sinyalPengingat['pesan'] }}
+                    @else
+                        Belum ada kelompok bimbingan yang terdaftar pada periode ini.
+                    @endif
+                </p>
             </div>
         </div>
-        <button type="button" onclick="openModalPengingat()" class="bg-[#EAD4A7] hover:bg-[#DFC38B] text-[#2B221D] text-xs font-bold px-4 py-2.5 rounded-xl transition-colors flex-shrink-0 cursor-pointer">
-            Kirim pengingat &rarr;
-        </button>
+        @if($opsiPengingat->isNotEmpty())
+            <button type="button" onclick="openModalPengingat(@js($defaultTargetNama))" class="bg-[#EAD4A7] hover:bg-[#DFC38B] text-[#2B221D] text-xs font-bold px-4 py-2.5 rounded-xl transition-colors flex-shrink-0 cursor-pointer">
+                Kirim pengingat &rarr;
+            </button>
+        @endif
+    </div>
+
+    {{-- Riwayat Pengingat Bimbingan Terkirim --}}
+    <div class="mt-6 bg-white border border-[#E4DED5] rounded-2xl p-5 shadow-2xs">
+        <div class="flex items-center justify-between gap-2 mb-3">
+            <div>
+                <h2 class="font-bold text-[#1F1F1F] text-sm">Riwayat Pengingat Bimbingan</h2>
+                <p class="text-xs text-[#7D746D]">Daftar pengingat progres yang telah dikirim ke kelompok mahasiswa.</p>
+            </div>
+            <span class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-[#F5F1EB] text-[#6E5B3E]">
+                {{ isset($riwayatPengingat) ? $riwayatPengingat->count() : 0 }} terkirim
+            </span>
+        </div>
+
+        @if(isset($riwayatPengingat) && $riwayatPengingat->isNotEmpty())
+            <div class="divide-y divide-[#EFEAE2] text-xs">
+                @foreach($riwayatPengingat as $riwayat)
+                    <div class="py-3 first:pt-1 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <span class="font-bold text-[#1F1F1F]">{{ $riwayat['kelompok_nama'] }}</span>
+                            @if(!empty($riwayat['kelas']))
+                                <span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-[#F5F1EB] text-[#6E5B3E] ml-1.5">{{ $riwayat['kelas'] }}</span>
+                            @endif
+                            <p class="text-[#7D746D] mt-0.5">{{ $riwayat['pesan'] }}</p>
+                        </div>
+                        <span class="text-[11px] text-[#8C7A6B] flex-shrink-0">
+                            {{ $riwayat['waktu']?->locale('id')->translatedFormat('d M Y, H:i') ?? '-' }}
+                        </span>
+                    </div>
+                @endforeach
+            </div>
+        @else
+            <p class="text-xs text-[#8C7A6B] py-2">Belum ada pengingat bimbingan yang dikirim pada periode ini.</p>
+        @endif
     </div>
 
 </div>
@@ -222,7 +293,7 @@
     <div class="bg-white w-full max-w-md rounded-2xl p-6 shadow-2xl relative border border-[#E4DED5]">
         <button type="button" onclick="closeModalPengingat()" class="absolute top-4 right-4 text-[#7D746D] hover:text-[#1F1F1F] text-xl font-bold p-1 cursor-pointer">&times;</button>
 
-        <span class="text-[10px] font-bold text-[#8C7A6B] uppercase tracking-widest block">RUANG DOSEN &bull; NOTIFIKASI</span>
+        <span class="text-[10px] font-bold text-[#8C7A6B] uppercase tracking-widest block">RUANG DOSEN / NOTIFIKASI</span>
         <h2 class="text-xl font-serif font-bold text-[#1F1F1F] mt-0.5">Kirim Pengingat Bimbingan</h2>
         <p class="text-xs text-[#7D746D] mb-5">Kirim pesan tindak lanjut kepada kelompok mahasiswa terkait progres proyek.</p>
 
@@ -230,10 +301,10 @@
             @csrf
             <div>
                 <label class="block font-bold text-[#1F1F1F] mb-1.5">Kelompok Tujuan <span class="text-rose-500">*</span></label>
-                <select name="kelompok_nama" required class="w-full bg-white border border-[#CFC7BC] rounded-xl p-2.5 text-[#1F1F1F] focus:border-[#2F5C4A] outline-none">
-                    @foreach($kelompokList as $item)
-                        <option value="{{ $item->nama_kelompok }}" {{ ($item->nama_kelompok ?? '') === 'Kelompok 02' ? 'selected' : '' }}>
-                            {{ $item->nama_kelompok }} — {{ $item->judul_proyek }}
+                <select id="selectKelompokPengingat" name="kelompok_nama" required class="w-full bg-white border border-[#CFC7BC] rounded-xl p-2.5 text-[#1F1F1F] focus:border-[#2F5C4A] outline-none">
+                    @foreach($opsiPengingat as $item)
+                        <option value="{{ $item->nama_kelompok }}" {{ ($item->nama_kelompok ?? '') === $defaultTargetNama ? 'selected' : '' }}>
+                            {{ $item->nama_kelompok }} - {{ $item->judul_proyek }}{{ $item->pengingat_terakhir ? ' (Sudah diingatkan)' : '' }}
                         </option>
                     @endforeach
                 </select>
@@ -241,7 +312,7 @@
 
             <div>
                 <label class="block font-bold text-[#1F1F1F] mb-1.5">Pesan Pengingat <span class="text-rose-500">*</span></label>
-                <textarea name="pesan" rows="3" required class="w-full bg-white border border-[#CFC7BC] rounded-xl p-2.5 text-[#1F1F1F] focus:border-[#2F5C4A] outline-none">Mohon segera melengkapi dan memperbarui catatan logbook sprint 3 untuk ditinjau pada sesi bimbingan berikutnya.</textarea>
+                <textarea name="pesan" rows="3" required class="w-full bg-white border border-[#CFC7BC] rounded-xl p-2.5 text-[#1F1F1F] focus:border-[#2F5C4A] outline-none">Mohon segera melengkapi dan memperbarui catatan logbook serta progres pengerjaan proyek PBL untuk ditinjau pada sesi bimbingan berikutnya.</textarea>
             </div>
 
             <div class="flex justify-end gap-2.5 pt-2">
@@ -257,8 +328,12 @@
 </div>
 
 <script>
-function openModalPengingat() {
+function openModalPengingat(targetNama) {
     const modal = document.getElementById('modalPengingat');
+    const select = document.getElementById('selectKelompokPengingat');
+    if (select && targetNama) {
+        select.value = targetNama;
+    }
     modal.classList.remove('hidden');
     modal.classList.add('flex');
 }
@@ -268,5 +343,28 @@ function closeModalPengingat() {
     modal.classList.add('hidden');
     modal.classList.remove('flex');
 }
+
+document.addEventListener('DOMContentLoaded', function () {
+    const searchInput = document.getElementById('searchKelompokInput');
+    const filterForm = document.getElementById('filterKelompokForm');
+
+    if (searchInput && filterForm) {
+        if (sessionStorage.getItem('fokus_pencarian_kelompok') === '1') {
+            sessionStorage.removeItem('fokus_pencarian_kelompok');
+            searchInput.focus();
+            const len = searchInput.value.length;
+            searchInput.setSelectionRange(len, len);
+        }
+
+        let searchTimer = null;
+        searchInput.addEventListener('input', function () {
+            clearTimeout(searchTimer);
+            searchTimer = setTimeout(function () {
+                sessionStorage.setItem('fokus_pencarian_kelompok', '1');
+                filterForm.submit();
+            }, 400);
+        });
+    }
+});
 </script>
 @endsection

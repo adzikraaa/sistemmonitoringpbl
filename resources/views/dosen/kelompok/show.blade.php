@@ -19,23 +19,34 @@
         $statusBadge = match($kelompok->status ?? 'Berjalan') {
             'Review'    => 'bg-[#FFF7ED] text-[#C2410C] border-[#FED7AA]',
             'Terlambat' => 'bg-[#FDF2F2] text-[#B91C1C] border-[#FECACA]',
+            'Selesai'   => 'bg-[#F3EFEA] text-[#5C534B] border-[#DED6CA]',
             default     => 'bg-[#EAF3EC] text-[#2F5C4A] border-[#C6DFC8]',
         };
+        $tanggalAktivitas = $kelompok->aktivitas_terakhir ?? $kelompok->updated_at;
     @endphp
 
     <!-- Card Header Kelompok -->
     <div class="bg-white border border-[#E4DED5] rounded-2xl p-6 mb-6 shadow-2xs">
         <span class="text-[10px] font-bold text-[#8C7A6B] uppercase tracking-widest block">
-            DETAIL KELOMPOK &bull; {{ $kelompok->kelas->nama_kelas ?? (is_string($kelompok->kelas) ? $kelompok->kelas : '-') }}
+            DETAIL KELOMPOK / {{ $kelompok->kelas->nama_kelas ?? (is_string($kelompok->kelas) ? $kelompok->kelas : '-') }}
         </span>
         <h1 class="text-2xl sm:text-3xl font-serif font-bold text-[#1F1F1F] mt-1 mb-1">
-            {{ $kelompok->nama_kelompok ?? 'Kelompok' }} - {{ $kelompok->judul_proyek ?? 'Proyek PBL' }}
+            {{ $kelompok->nama_kelompok ?? 'Kelompok' }} - {{ $kelompok->judul_proyek ?? 'Belum ada judul proyek' }}
         </h1>
-        <p class="text-xs text-[#7D746D] mb-4">{{ $kelompok->periode->tahun_akademik ?? $tahunAkademik ?? 'Semester Ganjil 2026/2027' }}</p>
+        <p class="text-xs text-[#7D746D] mb-4">
+            {{ $kelompok->periode?->labelPeriode() ? 'Semester '.$kelompok->periode->labelPeriode() : ('Tahun Akademik '.($tahunAkademik ?? '2026/2027')) }}
+        </p>
 
-        <span class="inline-block border text-[11px] font-semibold px-3 py-1 rounded-md mb-6 {{ $statusBadge }}">
-            {{ $kelompok->status ?? 'Berjalan' }}
-        </span>
+        <div class="flex items-center gap-2.5 flex-wrap mb-6">
+            <span class="inline-block border text-[11px] font-semibold px-3 py-1 rounded-md {{ $statusBadge }}">
+                {{ $kelompok->status ?? 'Berjalan' }}
+            </span>
+            @if(!empty($pengingatTerakhir))
+                <span class="inline-block border border-[#E6DEC8] bg-[#F8F5EF] text-[#6E5B3E] text-[11px] font-medium px-3 py-1 rounded-md">
+                    Terakhir diingatkan: {{ $pengingatTerakhir->created_at?->locale('id')->translatedFormat('d M Y, H:i') }}
+                </span>
+            @endif
+        </div>
 
         <div class="grid grid-cols-2 md:grid-cols-4 gap-4 pt-5 border-t border-[#EFEAE2] text-xs">
             <div>
@@ -52,7 +63,7 @@
             </div>
             <div>
                 <span class="text-[#8C7A6B] block mb-1">Aktivitas terakhir</span>
-                <span class="font-bold text-[#1F1F1F]">{{ $kelompok->updated_at ? $kelompok->updated_at->format('d M Y') : '-' }}</span>
+                <span class="font-bold text-[#1F1F1F]">{{ $tanggalAktivitas ? $tanggalAktivitas->locale('id')->translatedFormat('d M Y') : '-' }}</span>
             </div>
         </div>
     </div>
@@ -77,7 +88,7 @@
                         </div>
                         <div>
                             <h4 class="font-bold text-[#1F1F1F] text-xs">{{ $namaMhs }}</h4>
-                            <span class="text-[11px] text-[#7D746D]">Mahasiswa &bull; {{ $anggota->mahasiswa->nim ?? 'SIB 3B' }}</span>
+                            <span class="text-[11px] text-[#7D746D]">Mahasiswa - {{ $anggota->mahasiswa->nim ?? '-' }}</span>
                         </div>
                     </div>
                 @empty
@@ -119,7 +130,7 @@
                                         {{ $proposal->judul }}
                                     </p>
                                     <span class="text-[10px] text-[#8C7A6B] block mt-0.5">
-                                        Diajukan: {{ $proposal->tanggal_pengajuan ? $proposal->tanggal_pengajuan->format('d M Y') : ($proposal->created_at ? $proposal->created_at->format('d M Y') : '-') }}
+                                        Diajukan: {{ $proposal->tanggal_pengajuan ? $proposal->tanggal_pengajuan->locale('id')->translatedFormat('d M Y') : ($proposal->created_at ? $proposal->created_at->locale('id')->translatedFormat('d M Y') : '-') }}
                                     </span>
                                 </div>
                             </div>
@@ -157,7 +168,7 @@
                                     </p>
                                     @if($latestLogbook)
                                         <span class="text-[10px] text-[#8C7A6B] block mt-0.5">
-                                            Terakhir: {{ $latestLogbook->tanggal ? $latestLogbook->tanggal->format('d M Y') : ($latestLogbook->created_at ? $latestLogbook->created_at->format('d M Y') : '-') }}
+                                            Terakhir: {{ $latestLogbook->tanggal ? $latestLogbook->tanggal->locale('id')->translatedFormat('d M Y') : ($latestLogbook->created_at ? $latestLogbook->created_at->locale('id')->translatedFormat('d M Y') : '-') }}
                                         </span>
                                     @endif
                                 </div>
@@ -173,11 +184,13 @@
                         </div>
                     @endif
 
-                    {{-- 3. Pengumpulan Laporan Milestone (Hanya tampil jika ada milestone submission) --}}
+                    {{-- 3. Pengumpulan Laporan Milestone / Bukti Pekerjaan --}}
                     @if($pengumpulanMilestone->isNotEmpty())
                         @php
                             $latestMilestoneSub = $pengumpulanMilestone->first();
-                            $mNama = $latestMilestoneSub->milestone?->nama_milestone ?? ('Milestone ' . $latestMilestoneSub->milestone_id);
+                            $mNama = $latestMilestoneSub->milestone?->judul
+                                ?? $latestMilestoneSub->milestone?->nama_milestone
+                                ?? ('Milestone ' . ($latestMilestoneSub->milestone?->urutan ?? $latestMilestoneSub->milestone_id));
                             $subStatus = $latestMilestoneSub->status ?? 'Terkirim';
                             $subBadge = match(strtolower($subStatus)) {
                                 'disetujui' => 'bg-[#EAF3EC] text-[#2F5C4A]',
@@ -191,12 +204,12 @@
                                     &#8599;
                                 </div>
                                 <div class="min-w-0">
-                                    <h4 class="font-bold text-[#1F1F1F]">Laporan Milestone</h4>
+                                    <h4 class="font-bold text-[#1F1F1F]">Laporan Milestone (Bukti Pekerjaan)</h4>
                                     <p class="text-[#7D746D] text-[11px] mt-0.5">
                                         {{ $pengumpulanMilestone->count() }} berkas dikumpulkan ({{ $mNama }})
                                     </p>
                                     <span class="text-[10px] text-[#8C7A6B] block mt-0.5">
-                                        Terakhir: {{ $latestMilestoneSub->created_at ? $latestMilestoneSub->created_at->format('d M Y') : '-' }}
+                                        Terakhir: {{ $latestMilestoneSub->created_at ? $latestMilestoneSub->created_at->locale('id')->translatedFormat('d M Y') : '-' }}
                                     </span>
                                 </div>
                             </div>
@@ -220,7 +233,7 @@
 
             <a href="{{ route('dosen.laporan-aktivitas') }}"
             class="block w-full text-center py-2.5 bg-white border border-[#CFC7BC] hover:bg-[#FBF9F5] text-[#1F1F1F] text-xs font-semibold rounded-xl transition-colors">
-                Buka Semua Laporan Aktivitas
+                Buka Laporan Aktivitas
             </a>
         </div>
     </div>
