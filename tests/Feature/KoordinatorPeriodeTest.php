@@ -114,6 +114,7 @@ class KoordinatorPeriodeTest extends TestCase
             '<span>Master Data</span>',
         ], false);
     }
+
     public function test_menolak_tambah_periode_dengan_tanggal_tumpang_tindih(): void
     {
         $koordinator = $this->buatKoordinator();
@@ -151,6 +152,63 @@ class KoordinatorPeriodeTest extends TestCase
         $response->assertRedirect(route('koordinator.periode.index'));
         $response->assertSessionHasErrors(['tanggal_mulai']);
         $this->assertSame('2026-09-01', $periodeAktif->fresh()->tanggal_mulai->format('Y-m-d'));
+    }
+
+    public function test_error_modal_tambah_semester_tidak_menimpa_form_edit_semester_berjalan(): void
+    {
+        $koordinator = $this->buatKoordinator();
+        $this->buatPeriode('Ganjil', '2026/2027', true); // 2026-09-01 s.d. 2027-01-31
+
+        $response = $this->actingAs($koordinator, 'koordinator')
+            ->followingRedirects()
+            ->from(route('koordinator.periode.index'))
+            ->post(route('koordinator.periode.store'), [
+                '_form_mode' => 'create',
+                'nama_periode' => 'Genap',
+                'tahun_akademik' => '2099/2100',
+                'tanggal_mulai' => '2027-01-15',
+                'tanggal_selesai' => '2027-06-30',
+            ]);
+
+        $response->assertOk();
+        $response->assertSee('Rentang tanggal tumpang tindih dengan periode');
+        $response->assertDontSee('Gagal menyimpan periode:');
+        $response->assertSee('value="2026/2027"', false);
+        $response->assertSee('value="2026-09-01"', false);
+        $response->assertSee('value="2099/2100"', false);
+    }
+
+    public function test_error_validasi_modal_tambah_tidak_menimpa_form_pengaturan_semester_berjalan(): void
+    {
+        $koordinator = $this->buatKoordinator();
+        $this->buatPeriode('Ganjil', '2026/2027', true); // 2026-09-01 s.d. 2027-01-31
+
+        $response = $this->actingAs($koordinator, 'koordinator')
+            ->followingRedirects()
+            ->from(route('koordinator.periode.index'))
+            ->post(route('koordinator.periode.store'), [
+                '_form_mode' => 'create',
+                'nama_periode' => 'Genap',
+                'tahun_akademik' => '2027/2028',
+                'tanggal_mulai' => '2027-01-15',
+                'tanggal_selesai' => '2027-06-30',
+            ]);
+
+        $response->assertOk();
+        $response->assertSee('id="modal-tambah-error"', false);
+        $response->assertDontSee('Gagal menyimpan periode:');
+        $response->assertSeeInOrder([
+            'name="_form_mode" value="edit"',
+            '<option value="Ganjil" selected>Ganjil</option>',
+            'name="tahun_akademik" value="2026/2027"',
+            'name="tanggal_mulai" value="2026-09-01"',
+            'name="tanggal_selesai" value="2027-01-31"',
+            'id="form-tambah-semester"',
+            '<option value="Genap" selected>Genap</option>',
+            'name="tahun_akademik" value="2027/2028"',
+            'name="tanggal_mulai" value="2027-01-15"',
+            'name="tanggal_selesai" value="2027-06-30"',
+        ], false);
     }
 
     private function buatKoordinator(): Koordinator

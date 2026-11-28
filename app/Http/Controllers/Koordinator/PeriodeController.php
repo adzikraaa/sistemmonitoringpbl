@@ -31,15 +31,10 @@ class PeriodeController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
-        $validated = $request->validate([
-            'nama_periode' => 'required|string|max:255',
-            'tahun_akademik' => 'required|string|max:20',
-            'tanggal_mulai' => 'required|date',
-            'tanggal_selesai' => 'required|date|after:tanggal_mulai',
-            'is_aktif' => 'nullable',
-        ], [
-            'tanggal_selesai.after' => 'Tanggal selesai harus lebih akhir daripada tanggal mulai.',
-        ]);
+        $validated = $request->validate(
+            $this->aturanValidasi(denganStatusAktif: true),
+            $this->pesanValidasi()
+        );
 
         // Validasi anti-tumpang tindih (KOR-05)
         $this->pastikanTanggalTidakTumpangTindih(
@@ -73,14 +68,10 @@ class PeriodeController extends Controller
 
     public function update(Request $request, Periode $periode): RedirectResponse
     {
-        $validated = $request->validate([
-            'nama_periode' => 'required|string|max:255',
-            'tahun_akademik' => 'required|string|max:20',
-            'tanggal_mulai' => 'required|date',
-            'tanggal_selesai' => 'required|date|after:tanggal_mulai',
-        ], [
-            'tanggal_selesai.after' => 'Tanggal selesai harus lebih akhir daripada tanggal mulai.',
-        ]);
+        $validated = $request->validate(
+            $this->aturanValidasi(),
+            $this->pesanValidasi()
+        );
 
         // Validasi anti-tumpang tindih, kecualikan periode yang sedang diedit
         $this->pastikanTanggalTidakTumpangTindih(
@@ -125,6 +116,42 @@ class PeriodeController extends Controller
     }
 
     /**
+     * @return array<string, string>
+     */
+    private function aturanValidasi(bool $denganStatusAktif = false): array
+    {
+        $aturan = [
+            'nama_periode' => 'required|string|max:255',
+            'tahun_akademik' => 'required|string|max:20',
+            'tanggal_mulai' => 'required|date',
+            'tanggal_selesai' => 'required|date|after:tanggal_mulai',
+        ];
+
+        if ($denganStatusAktif) {
+            $aturan['is_aktif'] = 'nullable';
+        }
+
+        return $aturan;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function pesanValidasi(): array
+    {
+        return [
+            'nama_periode.required' => 'Nama semester wajib dipilih.',
+            'tahun_akademik.required' => 'Tahun akademik wajib diisi.',
+            'tahun_akademik.max' => 'Tahun akademik maksimal 20 karakter.',
+            'tanggal_mulai.required' => 'Tanggal mulai wajib diisi.',
+            'tanggal_mulai.date' => 'Format tanggal mulai tidak valid.',
+            'tanggal_selesai.required' => 'Tanggal selesai wajib diisi.',
+            'tanggal_selesai.date' => 'Format tanggal selesai tidak valid.',
+            'tanggal_selesai.after' => 'Tanggal selesai harus lebih akhir daripada tanggal mulai.',
+        ];
+    }
+
+    /**
      * Memastikan rentang tanggal periode baru/perubahan tidak beririsan
      * dengan periode akademik lain yang sudah terdaftar.
      */
@@ -141,10 +168,10 @@ class PeriodeController extends Controller
 
         if ($periodeBentrok !== null) {
             $pesan = sprintf(
-                'Rentang tanggal tumpang tindih dengan periode %s (%s – %s).',
+                'Rentang tanggal tumpang tindih dengan periode %s (%s - %s).',
                 $periodeBentrok->labelPeriode(),
-                $periodeBentrok->tanggal_mulai->format('d M Y'),
-                $periodeBentrok->tanggal_selesai->format('d M Y')
+                $periodeBentrok->tanggal_mulai->locale('id')->translatedFormat('d M Y'),
+                $periodeBentrok->tanggal_selesai->locale('id')->translatedFormat('d M Y')
             );
 
             throw ValidationException::withMessages([
