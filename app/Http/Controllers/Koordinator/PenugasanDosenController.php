@@ -33,14 +33,33 @@ class PenugasanDosenController extends Controller
             abort(500, 'Tidak ada periode/semester aktif di sistem.');
         }
 
-        // 2. Daftar kelas pada semester aktif
-        $kelasList = Kelas::where('periode_id', $activePeriode->id)
-            ->where('is_aktif', true)
-            ->orderBy('nama_kelas')
-            ->get();
+        // 2. Daftar kelas aktif yang konsisten dengan Master Data
+        // Mengambil seluruh kelas aktif dari Master Data agar kelas yang tersedia di Master Data selalu muncul
+        $kelasList = Kelas::where('is_aktif', true)->orderBy('nama_kelas')->get();
 
         if ($kelasList->isEmpty()) {
-            $kelasList = Kelas::where('is_aktif', true)->orderBy('nama_kelas')->get();
+            $kelasList = Kelas::orderBy('nama_kelas')->get();
+        }
+
+        // Pastikan kelas_id yang diminta (misalnya redirect dari Master Data) selalu termuat
+        $selectedKelasId = $request->query('kelas_id');
+        if ($selectedKelasId && ! $kelasList->contains('id', (int) $selectedKelasId)) {
+            $specifiedKelas = Kelas::find($selectedKelasId);
+            if ($specifiedKelas) {
+                $kelasList->push($specifiedKelas);
+                $kelasList = $kelasList->sortBy('nama_kelas')->values();
+            }
+        }
+
+        // Dukung pencarian nama kelas melalui parameter search jika ada
+        if ($request->filled('search')) {
+            $searchTerm = strtolower(trim($request->query('search')));
+            $matchedKelas = $kelasList->first(function ($k) use ($searchTerm) {
+                return str_contains(strtolower($k->nama_kelas), $searchTerm);
+            });
+            if ($matchedKelas) {
+                $selectedKelasId = $matchedKelas->id;
+            }
         }
 
         // 3. 3 Mata Kuliah Wajib Penilai PBL
@@ -50,7 +69,6 @@ class PenugasanDosenController extends Controller
         }
 
         // 4. Filter pilihan kelas (default: kelas pertama, misalnya SIB 3A)
-        $selectedKelasId = $request->query('kelas_id');
         $selectedKelas = $selectedKelasId
             ? $kelasList->firstWhere('id', (int) $selectedKelasId)
             : $kelasList->first();

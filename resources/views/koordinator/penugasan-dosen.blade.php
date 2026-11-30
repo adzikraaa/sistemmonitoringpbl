@@ -325,7 +325,7 @@
     <div style="padding: 24px 28px 18px; border-bottom: 1px solid #E8E2D8; display: flex; align-items: flex-start; justify-content: space-between;">
         <div>
             <div style="font-size: 10px; font-weight: 700; letter-spacing: 0.1em; color: #A3978A; text-transform: uppercase;">
-                PENUGASAN / GANJIL 2026/2027
+                PENUGASAN / {{ strtoupper($activePeriode->nama_periode ?? 'PERIODE AKTIF') }}
             </div>
             <h2 id="drawerTitle" style="font-family: 'DM Serif Display', Georgia, serif; font-size: 24px; color: #2D2621; margin: 4px 0 4px; font-weight: 400;">
                 Tugaskan Dosen
