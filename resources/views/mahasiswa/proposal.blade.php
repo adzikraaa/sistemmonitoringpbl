@@ -50,7 +50,7 @@
                 </form>
             </div>
         @else
-            <button id="btn-ajukan-proposal" class="sim-btn-primary" onclick="openProposalModal()">
+            <button id="btn-ajukan-proposal" type="button" class="sim-btn-primary" onclick="openProposalModal()">
                 <span class="sim-btn-primary__plus">+</span>
                 Ajukan proposal
             </button>
@@ -174,6 +174,12 @@
             @csrf
             <input type="hidden" name="_method" id="proposal-method-input" value="POST">
 
+            {{-- Alert Peringatan Validasi di dalam Modal --}}
+            <div id="modalProposalAlert" style="display: none; background: #FEF2F2; border: 1px solid #FCA5A5; color: #991B1B; padding: 11px 16px; border-radius: 10px; font-size: 12.5px; font-weight: 500; margin-bottom: 16px; align-items: flex-start; gap: 8px;">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink: 0; margin-top: 1px;"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+                <span id="modalProposalAlertMsg">Mohon lengkapi seluruh isian wajib dan unggah berkas proposal PDF (maks. 2 MB).</span>
+            </div>
+
             <div class="sim-form-group">
                 <label class="sim-form-label" for="field-judul">Judul proyek <span style="color: #e11d48;">*</span></label>
                 <input
@@ -224,7 +230,7 @@
                 <div onclick="document.getElementById('fileProposalInput').click()" 
                      id="proposalDropzone"
                      style="border: 2px dashed #CFC7BC; border-radius: 12px; padding: 22px 16px; text-align: center; background: rgba(247, 246, 240, 0.6); cursor: pointer; transition: all 0.2s ease;">
-                    <input type="file" name="file_proposal" id="fileProposalInput" class="hidden" accept=".pdf" required onchange="previewProposalFile(this)" style="display: none;">
+                    <input type="file" name="file_proposal" id="fileProposalInput" class="hidden" accept=".pdf,application/pdf" required onchange="previewProposalFile(this)" onclick="event.stopPropagation()" style="display: none;">
                     
                     <div id="proposalDropzoneEmpty">
                         <svg style="width: 32px; height: 32px; color: #7D746D; margin: 0 auto 8px; display: block;" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -338,10 +344,12 @@
 // MODAL CONTROL & DROPZONE
 // ============================================================
 let isEditMode = false;
+let isSubmittingProposal = false;
 const proposalExistingData = @json($proposalData ?? []);
 
 function openProposalModal() {
     isEditMode = false;
+    isSubmittingProposal = false;
     const overlay = document.getElementById('proposal-modal-overlay');
     overlay.classList.add('sim-modal-overlay--visible');
     document.body.style.overflow = 'hidden';
@@ -349,8 +357,18 @@ function openProposalModal() {
     document.getElementById('modal-title').textContent = 'Ajukan proposal baru';
     document.getElementById('proposal-form').action = "{{ route('mahasiswa.proposal.store') }}";
     document.getElementById('proposal-method-input').value = 'POST';
-    document.getElementById('btn-submit-proposal').textContent = 'Kirim proposal';
     
+    const submitBtn = document.getElementById('btn-submit-proposal');
+    if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.style.opacity = '1';
+        submitBtn.style.cursor = 'pointer';
+        submitBtn.textContent = 'Kirim proposal';
+    }
+    
+    const alertEl = document.getElementById('modalProposalAlert');
+    if (alertEl) alertEl.style.display = 'none';
+
     const asterisk = document.getElementById('fileProposalRequiredAsterisk');
     if (asterisk) asterisk.style.display = 'inline';
     const fileInput = document.getElementById('fileProposalInput');
@@ -364,6 +382,7 @@ function openProposalModal() {
 
 function openEditProposalModal() {
     isEditMode = true;
+    isSubmittingProposal = false;
     const overlay = document.getElementById('proposal-modal-overlay');
     overlay.classList.add('sim-modal-overlay--visible');
     document.body.style.overflow = 'hidden';
@@ -372,7 +391,17 @@ function openEditProposalModal() {
     document.getElementById('modal-title').textContent = 'Edit proposal: ' + proposalTitle;
     document.getElementById('proposal-form').action = "{{ !empty($proposalData['id']) ? route('mahasiswa.proposal.update', $proposalData['id']) : route('mahasiswa.proposal.store') }}";
     document.getElementById('proposal-method-input').value = 'PUT';
-    document.getElementById('btn-submit-proposal').textContent = 'Simpan perubahan proposal';
+    
+    const submitBtn = document.getElementById('btn-submit-proposal');
+    if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.style.opacity = '1';
+        submitBtn.style.cursor = 'pointer';
+        submitBtn.textContent = 'Simpan perubahan proposal';
+    }
+
+    const alertEl = document.getElementById('modalProposalAlert');
+    if (alertEl) alertEl.style.display = 'none';
 
     const asterisk = document.getElementById('fileProposalRequiredAsterisk');
     if (asterisk) asterisk.style.display = 'none';
@@ -401,11 +430,23 @@ function openEditProposalModal() {
 }
 
 function closeProposalModal() {
+    isSubmittingProposal = false;
     const overlay = document.getElementById('proposal-modal-overlay');
     overlay.classList.remove('sim-modal-overlay--visible');
     document.body.style.overflow = '';
     const form = document.getElementById('proposal-form');
     if (form) form.reset();
+    
+    const submitBtn = document.getElementById('btn-submit-proposal');
+    if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.style.opacity = '1';
+        submitBtn.style.cursor = 'pointer';
+    }
+    
+    const alertEl = document.getElementById('modalProposalAlert');
+    if (alertEl) alertEl.style.display = 'none';
+
     resetProposalDropzone();
     clearAllErrors();
 }
@@ -426,16 +467,24 @@ function previewProposalFile(input) {
     if (input.files && input.files[0]) {
         const file = input.files[0];
         const errEl = document.getElementById('err-file_proposal');
+        const alertEl = document.getElementById('modalProposalAlert');
+        const alertMsg = document.getElementById('modalProposalAlertMsg');
+        const fileName = file.name.toLowerCase();
+        const isPdf = fileName.endsWith('.pdf') || file.type === 'application/pdf' || file.type === 'application/x-pdf';
 
-        if (!file.name.toLowerCase().endsWith('.pdf') && file.type !== 'application/pdf') {
-            if (errEl) { errEl.textContent = 'Format berkas harus berupa PDF.'; errEl.style.display = 'block'; }
+        if (!isPdf) {
+            const msg = 'Format berkas harus berupa PDF (.pdf).';
+            if (errEl) { errEl.textContent = msg; errEl.style.display = 'block'; }
+            if (alertEl && alertMsg) { alertMsg.textContent = msg; alertEl.style.display = 'flex'; }
             input.value = '';
             resetProposalDropzone();
             return;
         }
 
         if (file.size > 2 * 1024 * 1024) {
-            if (errEl) { errEl.textContent = 'Ukuran file tidak aman — melebihi batas maksimal 2 MB. Harap gunakan file yang lebih kecil.'; errEl.style.display = 'block'; }
+            const msg = 'Ukuran berkas melebihi batas maksimal 2 MB. Harap gunakan berkas dengan ukuran lebih kecil.';
+            if (errEl) { errEl.textContent = msg; errEl.style.display = 'block'; }
+            if (alertEl && alertMsg) { alertMsg.textContent = msg; alertEl.style.display = 'flex'; }
             input.value = '';
             resetProposalDropzone();
             return;
@@ -451,6 +500,7 @@ function previewProposalFile(input) {
         if (nameEl) nameEl.textContent = '📄 ' + file.name;
         if (sizeEl) sizeEl.textContent = (file.size / (1024 * 1024)).toFixed(2) + ' MB';
         if (errEl) { errEl.textContent = ''; errEl.style.display = 'none'; }
+        if (alertEl) { alertEl.style.display = 'none'; }
     }
 }
 
@@ -499,6 +549,9 @@ document.addEventListener('DOMContentLoaded', function() {
 // VALIDATION
 // ============================================================
 function clearAllErrors() {
+    const alertEl = document.getElementById('modalProposalAlert');
+    if (alertEl) alertEl.style.display = 'none';
+
     ['judul', 'deskripsi', 'tujuan', 'file_proposal'].forEach(function(key) {
         const errEl = document.getElementById('err-' + key);
         if (errEl) { errEl.textContent = ''; errEl.style.display = 'none'; }
@@ -542,24 +595,38 @@ function validateForm(data) {
             valid = false;
         } else {
             const file = fileInput.files[0];
-            if (!file.name.toLowerCase().endsWith('.pdf') && file.type !== 'application/pdf') {
-                showError('file_proposal', 'Format berkas harus berupa PDF.');
+            const fileName = file.name.toLowerCase();
+            const isPdf = fileName.endsWith('.pdf') || file.type === 'application/pdf' || file.type === 'application/x-pdf';
+            if (!isPdf) {
+                showError('file_proposal', 'Format berkas harus berupa PDF (.pdf).');
                 valid = false;
             } else if (file.size > 2 * 1024 * 1024) {
-                showError('file_proposal', 'Ukuran file tidak aman — melebihi batas maksimal 2 MB. Harap gunakan file yang lebih kecil.');
+                showError('file_proposal', 'Ukuran berkas melebihi batas maksimal 2 MB. Harap gunakan berkas lebih kecil.');
                 valid = false;
             }
         }
     } else {
         if (fileInput && fileInput.files && fileInput.files.length > 0) {
             const file = fileInput.files[0];
-            if (!file.name.toLowerCase().endsWith('.pdf') && file.type !== 'application/pdf') {
-                showError('file_proposal', 'Format berkas harus berupa PDF.');
+            const fileName = file.name.toLowerCase();
+            const isPdf = fileName.endsWith('.pdf') || file.type === 'application/pdf' || file.type === 'application/x-pdf';
+            if (!isPdf) {
+                showError('file_proposal', 'Format berkas harus berupa PDF (.pdf).');
                 valid = false;
             } else if (file.size > 2 * 1024 * 1024) {
-                showError('file_proposal', 'Ukuran file tidak aman — melebihi batas maksimal 2 MB. Harap gunakan file yang lebih kecil.');
+                showError('file_proposal', 'Ukuran berkas melebihi batas maksimal 2 MB. Harap gunakan berkas lebih kecil.');
                 valid = false;
             }
+        }
+    }
+
+    if (!valid) {
+        const alertEl = document.getElementById('modalProposalAlert');
+        const alertMsg = document.getElementById('modalProposalAlertMsg');
+        if (alertEl && alertMsg) {
+            alertMsg.textContent = 'Mohon lengkapi seluruh isian wajib dan pastikan berkas berupa PDF maksimal 2 MB.';
+            alertEl.style.display = 'flex';
+            alertEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
         }
     }
 
@@ -570,7 +637,11 @@ function validateForm(data) {
 // SUBMIT
 // ============================================================
 function submitProposal(event) {
-    event.preventDefault();
+    if (event) event.preventDefault();
+
+    if (isSubmittingProposal) {
+        return false;
+    }
 
     const data = {
         judul: document.getElementById('field-judul').value,
@@ -578,11 +649,18 @@ function submitProposal(event) {
         tujuan: document.getElementById('field-tujuan').value,
     };
 
-    if (!validateForm(data)) return;
+    if (!validateForm(data)) {
+        return false;
+    }
 
+    isSubmittingProposal = true;
     const btn = document.getElementById('btn-submit-proposal');
-    btn.disabled = true;
-    btn.textContent = isEditMode ? 'Menyimpan perubahan...' : 'Mengunggah proposal...';
+    if (btn) {
+        btn.disabled = true;
+        btn.style.opacity = '0.7';
+        btn.style.cursor = 'not-allowed';
+        btn.textContent = isEditMode ? 'Menyimpan perubahan...' : 'Mengunggah proposal...';
+    }
 
     // Submit form secara langsung ke backend Laravel
     document.getElementById('proposal-form').submit();
@@ -600,5 +678,21 @@ function showToast(message, type) {
         toast.classList.remove('sim-toast--visible');
     }, 4000);
 }
+
+@if($errors->any())
+document.addEventListener('DOMContentLoaded', function() {
+    @if(!empty($proposalData['id']))
+        openEditProposalModal();
+    @else
+        openProposalModal();
+    @endif
+    const alertEl = document.getElementById('modalProposalAlert');
+    const alertMsg = document.getElementById('modalProposalAlertMsg');
+    if (alertEl && alertMsg) {
+        alertMsg.textContent = 'Terdapat kesalahan pengisian data atau upload berkas. Silakan periksa formulir.';
+        alertEl.style.display = 'flex';
+    }
+});
+@endif
 </script>
 @endpush
