@@ -9,6 +9,7 @@ use App\Models\Kelompok;
 use App\Models\Mahasiswa;
 use App\Models\Periode;
 use App\Models\Proposal;
+use App\Models\RiwayatProposal;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
@@ -130,6 +131,10 @@ class DosenProposalReviewTest extends TestCase
             'judul' => 'Proposal Disetujui',
             'dibaca_pada' => null,
         ]);
+
+        $riwayat = $setup['proposal']->riwayatProposal()->latest('versi')->first();
+        $this->assertInstanceOf(RiwayatProposal::class, $riwayat);
+        $this->assertSame('disetujui', $riwayat->status);
     }
 
     public function test_dosen_can_request_revision_proposal(): void
@@ -154,6 +159,10 @@ class DosenProposalReviewTest extends TestCase
             'judul' => 'Proposal Perlu Revisi',
             'dibaca_pada' => null,
         ]);
+
+        $riwayat = $setup['proposal']->riwayatProposal()->latest('versi')->first();
+        $this->assertInstanceOf(RiwayatProposal::class, $riwayat);
+        $this->assertSame('revisi', $riwayat->status);
     }
 
     public function test_dosen_cannot_request_revision_without_notes(): void

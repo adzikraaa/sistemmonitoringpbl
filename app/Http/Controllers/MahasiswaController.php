@@ -255,13 +255,8 @@ class MahasiswaController extends Controller
             $latestVersion = $dbProposal->riwayatProposal()->max('versi') ?? 1;
             $versiLabel = 'VERSI '.str_pad((string) $latestVersion, 2, '0', STR_PAD_LEFT);
 
-            $statusRaw = strtolower($dbProposal->status);
-            $statusFormatted = match ($statusRaw) {
-                'disetujui' => 'Disetujui',
-                'ditolak' => 'Ditolak',
-                'revisi' => 'Revisi',
-                default => 'Diajukan',
-            };
+            $statusRaw = $dbProposal->statusNormalized();
+            $statusFormatted = $dbProposal->statusLabel();
 
             $timeline = [
                 [

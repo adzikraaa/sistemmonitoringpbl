@@ -15,7 +15,9 @@ use App\Models\PengumpulanMilestone;
 use App\Models\PenyelesaianMilestone;
 use App\Models\Periode;
 use App\Models\Proposal;
+use App\Models\RiwayatProposal;
 use App\Services\CoordinatorActivityNotificationService;
+use App\Services\PendingReviewService;
 use App\Services\ProgressService;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -31,7 +33,12 @@ class DashboardController extends Controller
         $dosen = Auth::guard('dosen')->user();
         $periodeId = session('dosen.semester_id') ?? Periode::where('is_aktif', true)->value('id');
 
-        $kelasQuery = Kelas::with(['periode', 'kelompok.logbookMilestone', 'kelompok.proposal']);
+        $kelasQuery = Kelas::with([
+            'periode',
+            'kelompok.logbookMilestone',
+            'kelompok.proposal',
+            'kelompok.pengumpulanMilestone',
+        ]);
 
         if ($periodeId) {
             $kelasQuery->where('periode_id', $periodeId);
@@ -51,13 +58,23 @@ class DashboardController extends Controller
 
         // Fallback jika belum ada penugasan kelas spesifik, ambil kelas pada periode aktif
         if ($kelasListDb->isEmpty()) {
-            $kelasListDb = Kelas::with(['periode', 'kelompok.logbookMilestone', 'kelompok.proposal'])
+            $kelasListDb = Kelas::with([
+                'periode',
+                'kelompok.logbookMilestone',
+                'kelompok.proposal',
+                'kelompok.pengumpulanMilestone',
+            ])
                 ->when($periodeId, fn ($q) => $q->where('periode_id', $periodeId))
                 ->get();
         }
 
         if ($kelasListDb->isEmpty()) {
-            $kelasListDb = Kelas::with(['periode', 'kelompok.logbookMilestone', 'kelompok.proposal'])->get();
+            $kelasListDb = Kelas::with([
+                'periode',
+                'kelompok.logbookMilestone',
+                'kelompok.proposal',
+                'kelompok.pengumpulanMilestone',
+            ])->get();
         }
 
         $allKelompok = $kelasListDb->flatMap->kelompok;
@@ -74,12 +91,8 @@ class DashboardController extends Controller
                 $progressAvg = (int) round($totalProgress / $jumlahKelompok);
             }
 
-            // Menunggu review: logbook + proposal yang belum direview di kelas ini
-            $menungguReview = 0;
-            foreach ($kelompokKelas as $k) {
-                $menungguReview += $k->logbookMilestone->whereIn('status', ['menunggu_review', 'menunggu review', ''])->count();
-                $menungguReview += $k->proposal->whereNotIn('status', ['disetujui', 'ditolak'])->count();
-            }
+            // Menunggu review: logbook, proposal, dan pengumpulan milestone
+            $menungguReview = app(PendingReviewService::class)->countForKelas($kelompokKelas);
 
             return [
                 'id' => $kelas->id,
@@ -469,16 +482,41 @@ class DashboardController extends Controller
             ]);
         }
 
-        $proposal->status = ($action === 'setujui') ? 'disetujui' : 'revisi';
-        $proposal->catatan_revisi = $catatan;
-        $proposal->save();
+        $statusReview = $action === 'setujui'
+            ? Proposal::STATUS_DISETUJUI
+            : Proposal::STATUS_REVISI;
 
-        // Jika disetujui dan kelompok belum memiliki judul proyek, perbarui judul proyek kelompok
-        if ($action === 'setujui' && $proposal->kelompok && empty($proposal->kelompok->judul_proyek)) {
-            $proposal->kelompok->update([
-                'judul_proyek' => $proposal->judul,
+        DB::transaction(function () use ($proposal, $statusReview, $catatan, $action): void {
+            $proposal->update([
+                'status' => $statusReview,
+                'catatan_revisi' => $catatan,
             ]);
-        }
+
+            $riwayatTerbaru = $proposal->riwayatProposal()->latest('versi')->first();
+            $catatanRiwayat = $action === 'setujui'
+                ? 'Proposal disetujui oleh dosen pembimbing.'
+                : 'Proposal memerlukan revisi: '.trim((string) $catatan);
+
+            if ($riwayatTerbaru) {
+                $riwayatTerbaru->update([
+                    'status' => $statusReview,
+                    'catatan' => $catatanRiwayat,
+                ]);
+            } else {
+                RiwayatProposal::create([
+                    'proposal_id' => $proposal->id,
+                    'versi' => 1,
+                    'judul' => $proposal->judul,
+                    'file_proposal' => $proposal->file_proposal,
+                    'status' => $statusReview,
+                    'catatan' => $catatanRiwayat,
+                ]);
+            }
+
+            if ($action === 'setujui' && $proposal->kelompok && empty($proposal->kelompok->judul_proyek)) {
+                $proposal->kelompok->update(['judul_proyek' => $proposal->judul]);
+            }
+        });
 
         try {
             $recipients = collect();
