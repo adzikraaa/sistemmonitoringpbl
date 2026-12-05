@@ -28,6 +28,14 @@ use Illuminate\Support\Str;
  */
 class Proposal extends Model
 {
+    public const STATUS_DIAJUKAN = 'diajukan';
+
+    public const STATUS_DISETUJUI = 'disetujui';
+
+    public const STATUS_DITOLAK = 'ditolak';
+
+    public const STATUS_REVISI = 'revisi';
+
     protected $table = 'proposal';
 
     protected $fillable = [
@@ -58,6 +66,34 @@ class Proposal extends Model
     public function riwayatProposal(): HasMany
     {
         return $this->hasMany(RiwayatProposal::class);
+    }
+
+    public function statusNormalized(): string
+    {
+        return mb_strtolower(trim((string) ($this->status ?? '')));
+    }
+
+    public function statusLabel(): string
+    {
+        return match ($this->statusNormalized()) {
+            self::STATUS_DISETUJUI => 'Disetujui',
+            self::STATUS_DITOLAK => 'Ditolak',
+            self::STATUS_REVISI => 'Revisi',
+            self::STATUS_DIAJUKAN, '' => 'Diajukan',
+            default => 'Diajukan',
+        };
+    }
+
+    public function isMenungguReview(): bool
+    {
+        return in_array($this->statusNormalized(), [
+            '',
+            self::STATUS_DIAJUKAN,
+            'menunggu',
+            'menunggu-review',
+            'menunggu review',
+            'menunggu_review',
+        ], true);
     }
 
     /**

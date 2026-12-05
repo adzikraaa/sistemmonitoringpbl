@@ -9,6 +9,7 @@ use App\Models\Notifikasi;
 use App\Models\PengumpulanMilestone;
 use App\Models\Periode;
 use App\Models\Proposal;
+use App\Services\PendingReviewService;
 use App\Services\ProgressService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -35,10 +36,10 @@ class DosenController extends Controller
 
     private function semesterData(): array
     {
-       $periodes = Periode::query()
-    ->where('is_aktif', true)
-    ->orderByDesc('tanggal_mulai')
-    ->get();
+        $periodes = Periode::query()
+            ->where('is_aktif', true)
+            ->orderByDesc('tanggal_mulai')
+            ->get();
         if ($periodes->isEmpty()) {
             return [
                 [
@@ -237,9 +238,7 @@ class DosenController extends Controller
 
             $laporanMasuk = $logbooks->count() + $proposals->count() + $submissions->count();
 
-            $belumReview = $logbooks->filter(fn ($item) => in_array(strtolower($item->status ?? ''), ['', 'menunggu_review', 'menunggu review', 'menunggu', 'diajukan'], true))->count()
-                + $proposals->filter(fn ($item) => ! in_array(strtolower($item->status ?? ''), ['disetujui', 'ditolak', 'revisi'], true))->count()
-                + $submissions->filter(fn ($item) => in_array(strtolower($item->status ?? ''), ['', 'diajukan', 'menunggu_review', 'menunggu review'], true))->count();
+            $belumReview = app(PendingReviewService::class)->countForKelompok($kelompokDb);
 
             $perluRevisi = $logbooks->filter(fn ($item) => in_array(strtolower($item->status ?? ''), ['revisi', 'perlu revisi', 'perlu_revisi'], true))->count()
                 + $proposals->filter(fn ($item) => in_array(strtolower($item->status ?? ''), ['ditolak', 'revisi'], true))->count()
