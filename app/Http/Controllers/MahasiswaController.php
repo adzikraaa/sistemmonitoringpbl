@@ -42,7 +42,7 @@ class MahasiswaController extends Controller
 
         return Kelompok::query()
             ->periodeAktif()
-            ->with(['proposal', 'logbookMilestone', 'kelas'])
+            ->with(['proposal', 'logbookMilestone', 'kelas', 'dosen', 'periode'])
             ->whereHas('mahasiswa', fn ($query) => $query->where('mahasiswa.id', $mahasiswa->id))
             ->orderBy('id')
             ->first();
@@ -55,13 +55,20 @@ class MahasiswaController extends Controller
     private function sharedViewData(): array
     {
         $mahasiswa = Auth::guard('mahasiswa')->user();
-        $unreadCount = $mahasiswa ? $mahasiswa->notifikasi()->whereNull('dibaca_pada')->count() : 0;
+
+        if ($mahasiswa) {
+            $mahasiswa->loadMissing('kelas');
+        }
+
+        $unreadCount = $mahasiswa
+            ? $mahasiswa->notifikasi()->whereNull('dibaca_pada')->count()
+            : 0;
 
         return [
             'userName' => $mahasiswa?->nama ?? 'Mahasiswa',
             'userNim' => $mahasiswa?->nim ?? '-',
-            'userKelas' => $mahasiswa?->kelas_id ?? '-',
-            'userProdi' => 'Teknologi Informasi',
+            'userKelas' => $mahasiswa?->kelas?->nama_kelas ?? '-',
+            'userProdi' => $mahasiswa?->kelas?->prodi ?? 'Teknologi Informasi',
             'unreadMhsNotifCount' => $unreadCount,
         ];
     }
@@ -120,9 +127,21 @@ class MahasiswaController extends Controller
             ? app(ProgressService::class)->untukKelompok($kelompok)
             : $this->kosongProgres();
         $logbookStats = $kelompok ? $this->logbookStats($kelompok) : $this->kosongLogbookStats();
-        $nextMilestone = $kelompok
-            ? Milestone::where('periode_id', $kelompok->periode_id)->orderBy('urutan')->first()
-            : null;
+
+        // Milestone berikutnya: yang deadline-nya belum lewat; jika tidak ada, ambil yang pertama
+        $milestones = $kelompok
+            ? Milestone::where('periode_id', $kelompok->periode_id)->orderBy('urutan')->get()
+            : collect();
+        $nextMilestone = $milestones->first(
+            fn ($m) => $m->deadline && $m->deadline->copy()->endOfDay()->isFuture()
+        ) ?? $milestones->first();
+
+        // Judul proyek: utamakan judul kelompok, jika kosong pakai judul proposal terbaru
+        $proposalTerbaru = $kelompok?->proposal?->sortByDesc('id')->first();
+        $judulProyek = trim((string) ($kelompok?->judul_proyek ?? ''));
+        if ($judulProyek === '') {
+            $judulProyek = trim((string) ($proposalTerbaru?->judul ?? ''));
+        }
 
         return view('mahasiswa.kelompok', array_merge($this->sharedViewData(), [
             'kelompok' => $kelompok,
@@ -130,6 +149,8 @@ class MahasiswaController extends Controller
             'anggota' => $this->anggotaView($kelompok),
             'logbookStats' => $logbookStats,
             'nextMilestone' => $nextMilestone,
+            'pembimbing' => $kelompok?->dosen,
+            'judulProyek' => $judulProyek !== '' ? $judulProyek : null,
         ]));
     }
 
@@ -773,13 +794,13 @@ class MahasiswaController extends Controller
             return $prefix;
         }
 
-        if ($urutan > 0 && preg_match('/^milestone\s*0*'.$urutan.'\b[\s:\-–—]*(.*)$/iu', $judulRaw, $matches)) {
+        if ($urutan > 0 && preg_match('/^milestone\s*0*'.$urutan.'\b[\s:\-â€“â€”]*(.*)$/iu', $judulRaw, $matches)) {
             $sisaJudul = trim($matches[1]);
 
-            return $sisaJudul !== '' ? $prefix.' – '.$sisaJudul : $prefix;
+            return $sisaJudul !== '' ? $prefix.' â€“ '.$sisaJudul : $prefix;
         }
 
-        return $prefix.' – '.$judulRaw;
+        return $prefix.' â€“ '.$judulRaw;
     }
 
     /**
@@ -877,7 +898,7 @@ class MahasiswaController extends Controller
             'berkas.required' => 'Berkas laporan (PDF/ZIP) wajib diunggah.',
             'berkas.file' => 'Berkas laporan yang diunggah tidak valid atau melebihi batas upload server.',
             'berkas.mimes' => 'Format berkas harus berupa PDF atau ZIP.',
-            'berkas.max' => 'Ukuran file tidak aman — melebihi batas maksimal 2 MB. Harap gunakan file yang lebih kecil.',
+            'berkas.max' => 'Ukuran file tidak aman â€” melebihi batas maksimal 2 MB. Harap gunakan file yang lebih kecil.',
             'link_bukti.url' => 'Format tautan repositori/demo tidak valid (harus diawali http:// atau https://).',
         ]);
 
@@ -1367,7 +1388,7 @@ class MahasiswaController extends Controller
             'link_bukti' => 'nullable|string|max:500',
             'file_bukti' => 'nullable|file|mimes:pdf,zip,png,jpg,jpeg|max:2048',
         ], [
-            'file_bukti.max' => 'Ukuran file tidak aman — melebihi batas maksimal 2 MB. Harap gunakan file yang lebih kecil.',
+            'file_bukti.max' => 'Ukuran file tidak aman â€” melebihi batas maksimal 2 MB. Harap gunakan file yang lebih kecil.',
             'file_bukti.mimes' => 'Format file tidak didukung. Gunakan PDF, ZIP, PNG, atau JPG.',
         ]);
 
@@ -1454,7 +1475,7 @@ class MahasiswaController extends Controller
             'link_bukti' => 'nullable|string|max:500',
             'file_bukti' => 'nullable|file|mimes:pdf,zip,png,jpg,jpeg|max:2048',
         ], [
-            'file_bukti.max' => 'Ukuran file tidak aman — melebihi batas maksimal 2 MB. Harap gunakan file yang lebih kecil.',
+            'file_bukti.max' => 'Ukuran file tidak aman â€” melebihi batas maksimal 2 MB. Harap gunakan file yang lebih kecil.',
             'file_bukti.mimes' => 'Format file tidak didukung. Gunakan PDF, ZIP, PNG, atau JPG.',
         ]);
 

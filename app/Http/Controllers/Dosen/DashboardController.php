@@ -308,6 +308,9 @@ class DashboardController extends Controller
         // 4. Data murni dari database (tanpa dummy mockup)
         $allAktivitas = $aktivitasDb;
 
+        // Hitung sebelum filter, supaya angkanya tidak ikut berubah saat dosen memfilter daftar
+        $totalMenungguEvaluasi = $aktivitasDb->where('status', 'menunggu-review')->count();
+
         // 4. Filter Kelas
         if ($request->filled('kelas') && $request->kelas !== 'semua') {
             $allAktivitas = $allAktivitas->filter(fn ($item) => $item['kelas'] === $request->kelas);
@@ -355,7 +358,7 @@ class DashboardController extends Controller
             $daftarKelas = ['SIB 3A', 'SIB 3B'];
         }
 
-        return view('dosen.aktifitas-laporan', compact('aktivitasList', 'daftarKelas'));
+        return view('dosen.aktifitas-laporan', compact('aktivitasList', 'daftarKelas', 'totalMenungguEvaluasi'));
     }
 
     /**
@@ -561,6 +564,38 @@ class DashboardController extends Controller
     }
 
     /**
+     * Mencari berkas di disk local/public dengan toleransi format path
+     * (mis. berawalan "storage/" atau "public/", atau tersimpan sebagai URL lengkap).
+     *
+     * @return array{0: string, 1: string}|null  [nama disk, path] atau null jika tidak ditemukan
+     */
+    protected function temukanBerkas(?string $path): ?array
+    {
+        if (! $path) {
+            return null;
+        }
+
+        if (preg_match('#^https?://#i', $path)) {
+            $path = rawurldecode((string) parse_url($path, PHP_URL_PATH));
+        }
+
+        $path = ltrim($path, '/');
+        $tanpaPrefix = preg_replace('#^(storage|public)/#', '', $path);
+
+        $kandidat = array_values(array_unique([$path, $tanpaPrefix, 'public/'.$tanpaPrefix]));
+
+        foreach (['local', 'public'] as $disk) {
+            foreach ($kandidat as $kandidatPath) {
+                if (Storage::disk($disk)->exists($kandidatPath)) {
+                    return [$disk, $kandidatPath];
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * Mengunduh berkas lampiran proposal proyek.
      */
     public function downloadProposal(int|string $id)
@@ -573,15 +608,13 @@ class DashboardController extends Controller
 
         $downloadName = $proposal->nama_berkas;
 
-        if (Storage::disk('local')->exists($proposal->file_proposal)) {
-            return Storage::disk('local')->download($proposal->file_proposal, $downloadName);
+        $berkas = $this->temukanBerkas($proposal->file_proposal);
+
+        if (! $berkas) {
+            abort(404, 'Berkas proposal tidak ditemukan.');
         }
 
-        if (Storage::disk('public')->exists($proposal->file_proposal)) {
-            return Storage::disk('public')->download($proposal->file_proposal, $downloadName);
-        }
-
-        abort(404, 'Berkas proposal tidak ditemukan.');
+        return Storage::disk($berkas[0])->download($berkas[1], $downloadName);
     }
 
     /**
@@ -598,15 +631,13 @@ class DashboardController extends Controller
         $extension = pathinfo($logbook->file_bukti, PATHINFO_EXTENSION) ?: 'pdf';
         $downloadName = 'Logbook-'.Str::slug($logbook->judul ?: 'PBL').'.'.$extension;
 
-        if (Storage::disk('local')->exists($logbook->file_bukti)) {
-            return Storage::disk('local')->download($logbook->file_bukti, $downloadName);
+        $berkas = $this->temukanBerkas($logbook->file_bukti);
+
+        if (! $berkas) {
+            abort(404, 'Berkas bukti logbook tidak ditemukan.');
         }
 
-        if (Storage::disk('public')->exists($logbook->file_bukti)) {
-            return Storage::disk('public')->download($logbook->file_bukti, $downloadName);
-        }
-
-        abort(404, 'Berkas bukti logbook tidak ditemukan.');
+        return Storage::disk($berkas[0])->download($berkas[1], $downloadName);
     }
 
     /**

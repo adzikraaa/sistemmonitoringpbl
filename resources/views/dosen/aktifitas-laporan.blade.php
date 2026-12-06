@@ -260,6 +260,8 @@
                    data-jenis-laporan="{{ $item['jenis_laporan'] }}"
                    data-status="{{ $item['status'] }}"
                    data-kelas="{{ $item['kelas'] }}"
+                   data-kelompok="{{ $item['kelompok_nama'] }}"
+                   data-proyek="{{ $item['proyek_nama'] }}"
                    title="Buka {{ $item['jenis_laporan'] }} {{ $item['kelompok_nama'] }}">
                     <div class="la-item__left">
                         <div style="width: 36px; height: 36px; border-radius: 10px; background: {{ $item['icon_bg'] }}; color: {{ $item['icon_color'] }}; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 2px;">
@@ -363,7 +365,7 @@
             </div>
 
             <h2 style="font-family: 'DM Serif Display', serif; font-size: 24px; font-weight: 400; color: #FAF7F3; margin: 0 0 12px; line-height: 1.3;">
-                Total dokumen menunggu evaluasi dosen minggu ini.
+                {{ $totalMenungguEvaluasi ?? 0 }} dokumen menunggu evaluasi dosen.
             </h2>
 
             <p style="font-size: 13px; color: #D1C4B8; line-height: 1.5; margin: 0 0 24px;">
@@ -410,7 +412,8 @@ document.addEventListener('DOMContentLoaded', function () {
 
             baris.push([
                 kelas,
-                node.getAttribute('title') || '',
+                node.dataset.kelompok || '',
+                node.dataset.proyek || '',
                 jenis,
                 judul,
                 status

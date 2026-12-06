@@ -177,6 +177,23 @@ class PenyelesaianMilestoneController extends Controller
     }
 
     /**
+     * Dosen boleh mengunduh berkas laporan jika ia pembimbing kelompok tersebut
+     * atau mengampu mata kuliah terkait pada kelas kelompok.
+     */
+    protected function dosenBolehMengunduh(Dosen $dosen, Kelompok $kelompok, MataKuliah $mataKuliah): bool
+    {
+        if ($kelompok->dosen_id && (int) $kelompok->dosen_id === (int) $dosen->id) {
+            return true;
+        }
+
+        return DosenPengampu::query()
+            ->where('dosen_id', $dosen->id)
+            ->where('mata_kuliah_id', $mataKuliah->id)
+            ->where('kelas_id', $kelompok->kelas_id)
+            ->exists();
+    }
+
+    /**
      * Mengunduh berkas laporan pengumpulan milestone mahasiswa oleh dosen pengampu.
      * Pencarian dilakukan dengan identitas unik: kelompok_id + milestone_id + mata_kuliah_slug.
      */
@@ -189,15 +206,10 @@ class PenyelesaianMilestoneController extends Controller
             abort(403, 'Akses ditolak. Silakan masuk sebagai dosen terlebih dahulu.');
         }
 
-        // 1. Validasi dosen benar-benar mengampu mata kuliah ini pada kelas kelompok tersebut
-        $pengampu = DosenPengampu::query()
-            ->where('dosen_id', $dosen->id)
-            ->where('mata_kuliah_id', $mataKuliah->id)
-            ->where('kelas_id', $kelompok->kelas_id)
-            ->exists();
-
-        if (! $pengampu) {
-            abort(403, 'Anda tidak mengampu mata kuliah ini pada kelas kelompok tersebut.');
+        // 1. Validasi akses: dosen pengampu mata kuliah di kelas kelompok tersebut,
+        //    ATAU dosen pembimbing kelompok itu sendiri.
+        if (! $this->dosenBolehMengunduh($dosen, $kelompok, $mataKuliah)) {
+            abort(403, 'Anda bukan dosen pengampu mata kuliah ini pada kelas kelompok tersebut maupun dosen pembimbing kelompok ini.');
         }
 
         // 2. Cari laporan berdasarkan identitas unik: kelompok_id + milestone_id + mata_kuliah_slug
