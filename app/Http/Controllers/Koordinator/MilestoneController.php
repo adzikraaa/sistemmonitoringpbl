@@ -17,12 +17,10 @@ class MilestoneController extends Controller
 {
     public function index()
     {
-        $periodeAktif = Periode::where('is_aktif', true)->first() ?? Periode::latest('tanggal_mulai')->first();
+        $periodeAktif = Periode::where('is_aktif', true)->first();
 
         $milestones = Milestone::query()
-            ->when($periodeAktif, function ($query, $periodeAktif) {
-                $query->where('periode_id', $periodeAktif->id);
-            })
+            ->whereRelation('periode', 'is_aktif', true)
             ->orderBy('urutan')
             ->get();
 
@@ -43,7 +41,6 @@ class MilestoneController extends Controller
 
         return view('koordinator.milestone-global', [
             'periodeAktif' => $periodeAktif,
-            'periodeOptions' => Periode::orderBy('tanggal_mulai', 'desc')->get(),
             'milestones' => $milestones,
             'selectedMilestone' => $selectedMilestone,
             'totalKelompok' => $totalKelompok,
@@ -59,10 +56,9 @@ class MilestoneController extends Controller
             'tanggal_mulai' => ['nullable', 'date'],
             'deadline' => ['nullable', 'date', 'after_or_equal:tanggal_mulai'],
             'urutan' => ['required', 'integer', 'min:1'],
-            'periode_id' => ['nullable', 'exists:periode,id'],
         ]);
 
-        $periodeId = $validated['periode_id'] ?? $this->activePeriodeId();
+        $periodeId = $this->activePeriodeId();
 
         if (empty($periodeId)) {
             abort(422, 'Semester aktif belum tersedia. Tambahkan periode terlebih dahulu.');
@@ -114,10 +110,9 @@ class MilestoneController extends Controller
             'tanggal_mulai' => ['nullable', 'date'],
             'deadline' => ['nullable', 'date', 'after_or_equal:tanggal_mulai'],
             'urutan' => ['required', 'integer', 'min:1'],
-            'periode_id' => ['nullable', 'exists:periode,id'],
         ]);
 
-        $periodeId = $validated['periode_id'] ?? $this->activePeriodeId() ?? $milestone->periode_id;
+        $periodeId = $milestone->periode_id;
 
         $resolvedUrutan = $this->resolveUrutan($periodeId, $validated['urutan'], $milestone->id);
 
@@ -142,9 +137,6 @@ class MilestoneController extends Controller
             'logbook_milestone',
             'pengumpulan_milestone',
             'penyelesaian_milestone',
-            'penilaian_kelompok',
-            'penilaian_individu',
-            'milestone_kelompok',
         ];
 
         $sudahDigunakan = collect($tabelTerpakai)->contains(
@@ -153,7 +145,7 @@ class MilestoneController extends Controller
 
         if ($sudahDigunakan) {
             return back()->withErrors([
-                'milestone' => 'Milestone tidak dapat dihapus karena sudah memiliki pengumpulan, progres, logbook, atau penilaian.',
+                'milestone' => 'Milestone tidak dapat dihapus karena sudah memiliki pengumpulan, progres, atau logbook.',
             ]);
         }
 
@@ -206,8 +198,7 @@ class MilestoneController extends Controller
 
     protected function activePeriodeId(): ?int
     {
-        return Periode::where('is_aktif', true)->value('id')
-            ?? Periode::latest('tanggal_mulai')->value('id');
+        return Periode::where('is_aktif', true)->value('id');
     }
 
     protected function buildKode(int $urutan): string

@@ -55,8 +55,8 @@
         </button>
     </div>
 
-    {{-- 4 Stat Cards --}}
-    <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 26px;">
+    {{-- Stat Cards --}}
+    <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 26px;">
         {{-- Card 1: Dosen Penilai Tersedia --}}
         <div style="background: #FFFFFF; border: 1px solid #E8E2D8; border-radius: 12px; padding: 20px 22px;">
             <div style="font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: #786F65; text-transform: uppercase;">
@@ -64,16 +64,6 @@
             </div>
             <div style="font-family: 'DM Serif Display', Georgia, serif; font-size: 34px; color: #2D2621; margin-top: 6px; line-height: 1;">
                 {{ $metrik['dosen_tersedia'] }}
-            </div>
-        </div>
-
-        {{-- Card 2: Kelas Terliput --}}
-        <div style="background: #FFFFFF; border: 1px solid #E8E2D8; border-radius: 12px; padding: 20px 22px;">
-            <div style="font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: #786F65; text-transform: uppercase;">
-                KELAS TERLIPUT
-            </div>
-            <div style="font-family: 'DM Serif Display', Georgia, serif; font-size: 34px; color: #2D2621; margin-top: 6px; line-height: 1;">
-                {{ $metrik['kelas_terliput_ratio'] }}
             </div>
         </div>
 
@@ -149,7 +139,7 @@
                                         {{ $row['nama_matkul'] }}
                                     </div>
                                     <div style="font-size: 12px; color: #A3978A; margin-top: 2px;">
-                                        Semester 5 · {{ $row['kelas_terliput'] }} kelas terliput
+                                        {{ $row['sks'] }} SKS
                                     </div>
                                 </td>
 

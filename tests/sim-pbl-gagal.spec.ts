@@ -1,16 +1,20 @@
 import { test, expect } from '@playwright/test';
 import { execSync } from 'child_process';
 
-const BASE_URL = process.env.APP_URL || 'http://127.0.0.1:8000';
+const BASE_URL = process.env.APP_URL || 'http://127.0.0.1:8010';
 
-const MAHASISWA_NIM = process.env.SIAKAD_NIM || '244107060044';
-const MAHASISWA_PASSWORD = process.env.SIAKAD_PASSWORD || 'Adzikra_280706';
-const DOSEN_NIDN = '0099000002';
-const DOSEN_PASSWORD = 'password';
+const MAHASISWA_NIM = process.env.E2E_MAHASISWA_NIM || '';
+const MAHASISWA_PASSWORD = process.env.E2E_MAHASISWA_PASSWORD || '';
+const DOSEN_NIDN = process.env.E2E_DOSEN_NIDN || '';
+const DOSEN_PASSWORD = process.env.E2E_DOSEN_PASSWORD || '';
+
+if (!MAHASISWA_NIM || !MAHASISWA_PASSWORD || !DOSEN_NIDN || !DOSEN_PASSWORD) {
+  throw new Error('Variabel kredensial E2E (E2E_*) belum lengkap di environment (.env.e2e).');
+}
 
 function resetRateLimit() {
   try {
-    execSync('php artisan cache:clear');
+    execSync('php artisan cache:clear --env=e2e');
   } catch {
     // ignore
   }

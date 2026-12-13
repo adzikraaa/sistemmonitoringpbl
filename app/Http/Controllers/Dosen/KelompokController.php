@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Dosen;
 
 use App\Http\Controllers\Controller;
 use App\Models\Dosen;
-use App\Models\Kelas;
 use App\Models\Kelompok;
 use App\Models\Notifikasi;
 use App\Models\PengumpulanMilestone;
@@ -18,6 +17,7 @@ use Illuminate\Support\Facades\Auth;
 class KelompokController extends Controller
 {
     public const TIPE_RIWAYAT_PENGINGAT = 'riwayat_pengingat_kelompok';
+
     private function sharedViewData(): array
     {
         $dosen = Auth::guard('dosen')->user();
@@ -35,8 +35,7 @@ class KelompokController extends Controller
     {
         /** @var Dosen|null $dosen */
         $dosen = Auth::guard('dosen')->user();
-        $periode = $this->resolvePeriodeDosen();
-        $kelasIdsPengampu = $dosen?->dosenPengampu()->pluck('kelas_id')->filter()->unique() ?? collect();
+        $kelasAktif = $request->attributes->get('kelasAktifDosen');
 
         $relations = [
             'kelas',
@@ -46,33 +45,7 @@ class KelompokController extends Controller
             'pengumpulanMilestone',
         ];
 
-        $query = Kelompok::with($relations);
-
-        if ($periode !== null) {
-            $query->where('periode_id', $periode->id);
-        }
-
-        if ($dosen !== null) {
-            $query->where(function ($q) use ($dosen, $kelasIdsPengampu) {
-                $q->where('dosen_id', $dosen->id);
-                if ($kelasIdsPengampu->isNotEmpty()) {
-                    $q->orWhereIn('kelas_id', $kelasIdsPengampu);
-                }
-            });
-        }
-
-        $allItems = $query->get();
-
-        // Fallback jika belum ada kelompok yang terhubung spesifik ke dosen ini pada periode tersebut
-        if ($allItems->isEmpty()) {
-            $allItems = Kelompok::with($relations)
-                ->when($periode !== null, fn ($q) => $q->where('periode_id', $periode->id))
-                ->get();
-
-            if ($allItems->isEmpty()) {
-                $allItems = Kelompok::with($relations)->get();
-            }
-        }
+        $allItems = Kelompok::periodeAktif()->with($relations)->where('kelas_id', $kelasAktif->id)->get();
 
         $progressMap = app(ProgressService::class)->untukDaftar($allItems);
 
@@ -118,13 +91,6 @@ class KelompokController extends Controller
         $sinyalPengingat = $this->bangunSinyalPengingat($daftarKelompokPengingat);
 
         $totalTerdaftar = $allItems->count();
-        $daftarKelas = $this->bangunDaftarKelas($allItems, $kelasIdsPengampu, $periode);
-
-        // Dukungan filter dari query ?kelas= maupun ?class_id= (dari halaman Pilih Kelas)
-        $selectedKelas = trim((string) $request->query('kelas', ''));
-        if ($selectedKelas === '' && $request->filled('class_id')) {
-            $selectedKelas = (string) (Kelas::query()->find($request->integer('class_id'))?->nama_kelas ?? '');
-        }
 
         // 2. Filter Pencarian (nama kelompok, judul proyek/proposal, kelas, atau nama/NIM anggota)
         if ($request->filled('search')) {
@@ -154,15 +120,6 @@ class KelompokController extends Controller
             }
         }
 
-        // 3. Filter Dropdown Kelas
-        if ($selectedKelas !== '') {
-            $allItems = $allItems->filter(function (Kelompok $item) use ($selectedKelas): bool {
-                $namaKelas = is_object($item->kelas) ? ($item->kelas->nama_kelas ?? null) : $item->kelas;
-
-                return $namaKelas === $selectedKelas;
-            });
-        }
-
         // 4. Filter Dropdown Status
         if ($request->filled('status')) {
             $statusFilter = mb_strtolower(trim((string) $request->query('status')));
@@ -189,8 +146,6 @@ class KelompokController extends Controller
             compact(
                 'kelompokList',
                 'totalTerdaftar',
-                'daftarKelas',
-                'selectedKelas',
                 'daftarKelompokPengingat',
                 'sinyalPengingat',
                 'riwayatPengingat'
@@ -211,7 +166,7 @@ class KelompokController extends Controller
             'logbookMilestone',
             'pengumpulanMilestone.milestone',
             'proposal' => fn ($q) => $q->latest(),
-        ])->findOrFail($id);
+        ])->periodeAktif()->where('kelas_id', session('dosen_active_class_id'))->findOrFail($id);
 
         $progress = (int) (app(ProgressService::class)->untukKelompok($kelompok)['persen'] ?? 0);
         $this->siapkanAtributKelompok($kelompok, $progress);
@@ -252,26 +207,11 @@ class KelompokController extends Controller
 
         /** @var Dosen|null $dosen */
         $dosen = Auth::guard('dosen')->user();
-        $periode = $this->resolvePeriodeDosen();
-
-        $kelompok = Kelompok::with('anggotaKelompok.mahasiswa')
+        $kelompok = Kelompok::periodeAktif()->with('anggotaKelompok.mahasiswa')
             ->where('nama_kelompok', $validated['kelompok_nama'])
-            ->when($periode !== null, fn ($q) => $q->where('periode_id', $periode->id))
-            ->when($dosen !== null, function ($q) use ($dosen) {
-                $kelasIds = $dosen->dosenPengampu()->pluck('kelas_id')->filter()->unique();
-                $q->where(function ($sub) use ($dosen, $kelasIds) {
-                    $sub->where('dosen_id', $dosen->id);
-                    if ($kelasIds->isNotEmpty()) {
-                        $sub->orWhereIn('kelas_id', $kelasIds);
-                    }
-                });
-            })
+            ->where('kelas_id', $request->attributes->get('kelasAktifDosen')->id)
             ->latest('id')
-            ->first()
-            ?? Kelompok::with('anggotaKelompok.mahasiswa')
-                ->where('nama_kelompok', $validated['kelompok_nama'])
-                ->latest('id')
-                ->first();
+            ->first();
 
         if ($kelompok !== null) {
             $namaDosen = $dosen?->nama ?? 'Dosen Pengampu';
@@ -350,33 +290,6 @@ class KelompokController extends Controller
         ];
     }
 
-    private function resolvePeriodeDosen(): ?Periode
-    {
-        $semesterId = session('dosen.semester_id');
-
-        if (is_numeric($semesterId)) {
-            $periodeSession = Periode::query()->find((int) $semesterId);
-            if ($periodeSession !== null) {
-                return $periodeSession;
-            }
-        }
-
-        if (is_string($semesterId) && $semesterId !== '') {
-            $angka = str_replace('smt', '', $semesterId);
-            $periodeNama = Periode::query()->where('nama_periode', 'like', '%'.$angka.'%')->first();
-            if ($periodeNama !== null) {
-                return $periodeNama;
-            }
-        }
-
-        return Periode::query()
-            ->where('is_aktif', true)
-            ->orderByDesc('tanggal_mulai')
-            ->orderByDesc('id')
-            ->first()
-            ?? Periode::query()->latest('id')->first();
-    }
-
     /**
      * Menyelaraskan judul proyek, tanggal aktivitas terakhir, dan status kelompok
      * dengan perhitungan di Dashboard Dosen.
@@ -414,9 +327,9 @@ class KelompokController extends Controller
         $statusAsli = strtolower(trim((string) ($kelompok->status ?? 'aktif')));
         $hariTidakAktif = $tanggalAktivitasTerakhir ? (int) $tanggalAktivitasTerakhir->diffInDays(now()) : 0;
 
-        if ($statusAsli === 'terlambat' || ($hariTidakAktif >= 7 && ! in_array($statusAsli, ['selesai', 'ditangguhkan'], true))) {
+        if ($statusAsli === 'terlambat' || ($hariTidakAktif >= 7 && ! in_array($statusAsli, ['selesai', 'ditangguhkan', 'nonaktif'], true))) {
             $statusTampil = 'Terlambat';
-        } elseif ($statusAsli === 'review' || ($adaMenungguReview && ! in_array($statusAsli, ['selesai', 'ditangguhkan'], true))) {
+        } elseif ($statusAsli === 'review' || ($adaMenungguReview && ! in_array($statusAsli, ['selesai', 'ditangguhkan', 'nonaktif'], true))) {
             $statusTampil = 'Review';
         } elseif ($statusAsli === 'selesai') {
             $statusTampil = 'Selesai';
@@ -429,37 +342,5 @@ class KelompokController extends Controller
         $kelompok->judul_proyek = $judulAsli !== '' ? $judulAsli : 'Belum ada judul proyek';
         $kelompok->setAttribute('aktivitas_terakhir', $tanggalAktivitasTerakhir);
         $kelompok->status = $statusTampil;
-    }
-
-    /**
-     * @param  Collection<int, Kelompok>  $kelompokItems
-     * @param  Collection<int, int>  $kelasIdsPengampu
-     * @return Collection<int, string>
-     */
-    private function bangunDaftarKelas(Collection $kelompokItems, Collection $kelasIdsPengampu, ?Periode $periode): Collection
-    {
-        $kelasDariKelompok = $kelompokItems->map(function (Kelompok $item): ?string {
-            return is_object($item->kelas) ? ($item->kelas->nama_kelas ?? null) : (is_string($item->kelas) ? $item->kelas : null);
-        })->filter();
-
-        $kelasDariPenugasan = $kelasIdsPengampu->isNotEmpty()
-            ? Kelas::query()
-                ->whereIn('id', $kelasIdsPengampu)
-                ->when($periode !== null, fn ($q) => $q->where('periode_id', $periode->id))
-                ->pluck('nama_kelas')
-            : collect();
-
-        $gabungan = $kelasDariKelompok->merge($kelasDariPenugasan)->filter()->unique()->sort()->values();
-
-        if ($gabungan->isNotEmpty()) {
-            return $gabungan;
-        }
-
-        return Kelas::query()
-            ->when($periode !== null, fn ($q) => $q->where('periode_id', $periode->id))
-            ->orderBy('nama_kelas')
-            ->pluck('nama_kelas')
-            ->unique()
-            ->values();
     }
 }

@@ -786,20 +786,24 @@
                     {{ now()->translatedFormat('d F Y') }}
                 </div>
 
-                <a href="{{ route('koordinator.notifikasi') }}" class="krd-header-bell" title="Notifikasi" aria-label="Notifikasi">
-                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
-                        <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
-                    </svg>
-                    @php
-                        $unreadKoordinatorNotif = auth('koordinator')->user()?->notifikasi()->whereNull('dibaca_pada')->count() ?? 0;
-                    @endphp
-                    @if($unreadKoordinatorNotif > 0)
-                        <span aria-label="{{ $unreadKoordinatorNotif }} notifikasi belum dibaca" style="position:absolute;top:2px;right:0;min-width:17px;height:17px;padding:0 4px;display:flex;align-items:center;justify-content:center;background:#DC2626;color:#fff;border:2px solid #FAF8F5;border-radius:999px;font-size:9px;font-weight:700;line-height:1;box-sizing:border-box;">
-                            {{ $unreadKoordinatorNotif > 99 ? '99+' : $unreadKoordinatorNotif }}
-                        </span>
-                    @endif
-                </a>
+                <form action="{{ route('koordinator.notifikasi.mark-all-read') }}" method="POST" style="margin:0;">
+                    @csrf
+                    <input type="hidden" name="buka_notifikasi" value="1">
+                    <button type="submit" class="krd-header-bell" title="Notifikasi" aria-label="Notifikasi" style="border:0;padding:0;">
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+                            <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+                        </svg>
+                        @php
+                            $unreadKoordinatorNotif = auth('koordinator')->user()?->notifikasi()->whereNull('dibaca_pada')->count() ?? 0;
+                        @endphp
+                        @if($unreadKoordinatorNotif > 0)
+                            <span aria-label="{{ $unreadKoordinatorNotif }} notifikasi belum dibaca" style="position:absolute;top:2px;right:0;min-width:17px;height:17px;padding:0 4px;display:flex;align-items:center;justify-content:center;background:#DC2626;color:#fff;border:2px solid #FAF8F5;border-radius:999px;font-size:9px;font-weight:700;line-height:1;box-sizing:border-box;">
+                                {{ $unreadKoordinatorNotif > 99 ? '99+' : $unreadKoordinatorNotif }}
+                            </span>
+                        @endif
+                    </button>
+                </form>
 
                 {{-- Tombol Keluar Cepat untuk Mobile/Tablet --}}
                 <form method="POST" action="{{ route('logout') }}" style="margin: 0;">

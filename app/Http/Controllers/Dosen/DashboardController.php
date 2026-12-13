@@ -16,6 +16,7 @@ use App\Models\PenyelesaianMilestone;
 use App\Models\Periode;
 use App\Models\Proposal;
 use App\Models\RiwayatProposal;
+use App\Services\BerkasDokumenDosen;
 use App\Services\CoordinatorActivityNotificationService;
 use App\Services\PendingReviewService;
 use App\Services\ProgressService;
@@ -30,52 +31,13 @@ class DashboardController extends Controller
 {
     protected function kelasList(): array
     {
-        $dosen = Auth::guard('dosen')->user();
-        $periodeId = session('dosen.semester_id') ?? Periode::where('is_aktif', true)->value('id');
-
-        $kelasQuery = Kelas::with([
-            'periode',
-            'kelompok.logbookMilestone',
-            'kelompok.proposal',
-            'kelompok.pengumpulanMilestone',
-        ]);
-
-        if ($periodeId) {
-            $kelasQuery->where('periode_id', $periodeId);
-        }
-
-        if ($dosen) {
-            $kelasIdsPengampu = $dosen->dosenPengampu()->pluck('kelas_id')->filter()->unique();
-            if ($kelasIdsPengampu->isNotEmpty()) {
-                $kelasQuery->where(function ($q) use ($kelasIdsPengampu, $dosen) {
-                    $q->whereIn('id', $kelasIdsPengampu)
-                        ->orWhereHas('kelompok', fn ($kq) => $kq->where('dosen_id', $dosen->id));
-                });
-            }
-        }
-
-        $kelasListDb = $kelasQuery->get();
-
-        // Fallback jika belum ada penugasan kelas spesifik, ambil kelas pada periode aktif
-        if ($kelasListDb->isEmpty()) {
-            $kelasListDb = Kelas::with([
+        $kelasListDb = Kelas::dapatDipilihDosen(Auth::guard('dosen')->user(), session('dosen.semester_id'))
+            ->with([
                 'periode',
-                'kelompok.logbookMilestone',
-                'kelompok.proposal',
-                'kelompok.pengumpulanMilestone',
+                'kelompok' => fn ($query) => $query->whereRelation('periode', 'is_aktif', true)
+                    ->with(['logbookMilestone', 'proposal', 'pengumpulanMilestone']),
             ])
-                ->when($periodeId, fn ($q) => $q->where('periode_id', $periodeId))
-                ->get();
-        }
-
-        if ($kelasListDb->isEmpty()) {
-            $kelasListDb = Kelas::with([
-                'periode',
-                'kelompok.logbookMilestone',
-                'kelompok.proposal',
-                'kelompok.pengumpulanMilestone',
-            ])->get();
-        }
+            ->get();
 
         $allKelompok = $kelasListDb->flatMap->kelompok;
         $progressByKelompok = app(ProgressService::class)->untukDaftar($allKelompok);
@@ -120,11 +82,20 @@ class DashboardController extends Controller
 
     public function pilihKelas()
     {
+        $semesterId = session('dosen.semester_id');
+        if ($semesterId && ! Periode::whereKey($semesterId)->where('is_aktif', true)->exists()) {
+            session()->forget(['dosen.semester_id', 'dosen_active_class_id']);
+
+            return redirect()->route('dosen.pilih-semester')
+                ->with('error', 'Periode aktif berubah. Silakan pilih semester kembali.');
+        }
+
         $selectedId = session('dosen_active_class_id');
+        $kelasList = $this->kelasList();
 
         return view('dosen.pilih-kelas', [
-            'kelasList' => $this->kelasList(),
-            'selectedKelas' => collect($this->kelasList())->firstWhere('id', $selectedId),
+            'kelasList' => $kelasList,
+            'selectedKelas' => collect($kelasList)->firstWhere('id', $selectedId),
         ]);
     }
 
@@ -142,7 +113,10 @@ class DashboardController extends Controller
 
         session(['dosen_active_class_id' => $kelas['id']]);
 
-        return back()->with('success', 'Kelas '.$kelas['nama'].' berhasil dipilih.');
+        $tujuan = $request->session()->pull('dosen.after_class_selection');
+        $response = $tujuan ? redirect()->route($tujuan) : back();
+
+        return $response->with('success', 'Kelas '.$kelas['nama'].' berhasil dipilih.');
     }
 
     public function kelompok(Request $request)
@@ -163,11 +137,14 @@ class DashboardController extends Controller
 
     public function laporanAktivitas(Request $request)
     {
+        $kelasAktif = $request->attributes->get('kelasAktifDosen');
         $aktivitasDb = collect();
 
         // 1. Ambil logbook dari database jika tersedia
         try {
-            $logbooks = LogbookMilestone::with(['kelompok.kelas', 'mahasiswa'])->latest()->get();
+            $logbooks = LogbookMilestone::with(['kelompok.kelas', 'mahasiswa'])
+                ->whereRelation('kelompok', 'kelas_id', $kelasAktif->id)
+                ->whereRelation('kelompok.periode', 'is_aktif', true)->latest()->get();
             foreach ($logbooks as $lb) {
                 $statusSlug = match (strtolower($lb->status ?? '')) {
                     'disetujui' => 'disetujui',
@@ -213,7 +190,9 @@ class DashboardController extends Controller
 
         // 2. Ambil proposal dari database jika tersedia
         try {
-            $proposals = Proposal::with(['kelompok.kelas'])->latest()->get();
+            $proposals = Proposal::with(['kelompok.kelas'])
+                ->whereRelation('kelompok', 'kelas_id', $kelasAktif->id)
+                ->whereRelation('kelompok.periode', 'is_aktif', true)->latest()->get();
             foreach ($proposals as $prop) {
                 $statusSlug = match (strtolower($prop->status ?? '')) {
                     'disetujui' => 'disetujui',
@@ -259,7 +238,9 @@ class DashboardController extends Controller
 
         // 3. Ambil berkas pengumpulan milestone dari database jika tersedia
         try {
-            $submissions = PengumpulanMilestone::with(['kelompok.kelas', 'pengunggah', 'milestone'])->latest()->get();
+            $submissions = PengumpulanMilestone::with(['kelompok.kelas', 'pengunggah', 'milestone'])
+                ->whereRelation('kelompok', 'kelas_id', $kelasAktif->id)
+                ->whereRelation('kelompok.periode', 'is_aktif', true)->latest()->get();
             foreach ($submissions as $sub) {
                 $statusSlug = match (strtolower($sub->status ?? '')) {
                     'disetujui', 'selesai' => 'disetujui',
@@ -308,9 +289,6 @@ class DashboardController extends Controller
         // 4. Data murni dari database (tanpa dummy mockup)
         $allAktivitas = $aktivitasDb;
 
-        // Hitung sebelum filter, supaya angkanya tidak ikut berubah saat dosen memfilter daftar
-        $totalMenungguEvaluasi = $aktivitasDb->where('status', 'menunggu-review')->count();
-
         // 4. Filter Kelas
         if ($request->filled('kelas') && $request->kelas !== 'semua') {
             $allAktivitas = $allAktivitas->filter(fn ($item) => $item['kelas'] === $request->kelas);
@@ -353,12 +331,9 @@ class DashboardController extends Controller
             ['path' => $request->url(), 'query' => $request->query()]
         );
 
-        $daftarKelas = Kelas::orderBy('nama_kelas')->pluck('nama_kelas')->unique()->values()->all();
-        if (empty($daftarKelas)) {
-            $daftarKelas = ['SIB 3A', 'SIB 3B'];
-        }
+        $daftarKelas = [$kelasAktif->nama_kelas];
 
-        return view('dosen.aktifitas-laporan', compact('aktivitasList', 'daftarKelas', 'totalMenungguEvaluasi'));
+        return view('dosen.aktifitas-laporan', compact('aktivitasList', 'daftarKelas'));
     }
 
     /**
@@ -370,7 +345,8 @@ class DashboardController extends Controller
             'kelompok.kelas',
             'kelompok.anggotaKelompok.mahasiswa',
             'mahasiswa',
-        ])->findOrFail($id);
+        ])->whereRelation('kelompok', 'kelas_id', session('dosen_active_class_id'))
+            ->whereRelation('kelompok.periode', 'is_aktif', true)->findOrFail($id);
 
         $kelompok = $logbook->kelompok;
 
@@ -387,7 +363,8 @@ class DashboardController extends Controller
             'feedback' => 'nullable|string|max:2000',
         ]);
 
-        $logbook = LogbookMilestone::with(['kelompok.mahasiswa'])->findOrFail($id);
+        $logbook = LogbookMilestone::with(['kelompok.mahasiswa'])->whereRelation('kelompok', 'kelas_id', session('dosen_active_class_id'))
+            ->whereRelation('kelompok.periode', 'is_aktif', true)->findOrFail($id);
 
         $action = $request->input('action');
         $feedback = $request->input('feedback');
@@ -433,7 +410,7 @@ class DashboardController extends Controller
                     $dosen,
                     $action === 'setujui' ? 'Dosen Menyetujui Logbook' : 'Dosen Meminta Revisi Logbook',
                     'Logbook "'.$logbook->judul.'" milik '.$logbook->kelompok->nama_kelompok.' telah direview.',
-                    route('koordinator.kelompok.show', $logbook->kelompok)
+                    $logbook->kelompok
                 );
             }
         } catch (\Throwable $e) {
@@ -457,7 +434,8 @@ class DashboardController extends Controller
             'kelompok.periode',
             'kelompok.dosen',
             'kelompok.anggotaKelompok.mahasiswa',
-        ])->findOrFail($id);
+        ])->whereRelation('kelompok', 'kelas_id', session('dosen_active_class_id'))
+            ->whereRelation('kelompok.periode', 'is_aktif', true)->findOrFail($id);
 
         $kelompok = $proposal->kelompok;
 
@@ -474,7 +452,8 @@ class DashboardController extends Controller
             'catatan_revisi' => 'nullable|string|max:2000',
         ]);
 
-        $proposal = Proposal::with(['kelompok.mahasiswa', 'kelompok.anggotaKelompok.mahasiswa'])->findOrFail($id);
+        $proposal = Proposal::with(['kelompok.mahasiswa', 'kelompok.anggotaKelompok.mahasiswa'])->whereRelation('kelompok', 'kelas_id', session('dosen_active_class_id'))
+            ->whereRelation('kelompok.periode', 'is_aktif', true)->findOrFail($id);
 
         $action = $request->input('action');
         $catatan = $request->input('catatan_revisi');
@@ -549,7 +528,7 @@ class DashboardController extends Controller
                     $dosen,
                     $action === 'setujui' ? 'Dosen Menyetujui Proposal' : 'Dosen Meminta Revisi Proposal',
                     'Proposal "'.$proposal->judul.'" milik '.$proposal->kelompok->nama_kelompok.' telah direview.',
-                    route('koordinator.kelompok.show', $proposal->kelompok)
+                    $proposal->kelompok
                 );
             }
         } catch (\Throwable $e) {
@@ -567,7 +546,7 @@ class DashboardController extends Controller
      * Mencari berkas di disk local/public dengan toleransi format path
      * (mis. berawalan "storage/" atau "public/", atau tersimpan sebagai URL lengkap).
      *
-     * @return array{0: string, 1: string}|null  [nama disk, path] atau null jika tidak ditemukan
+     * @return array{0: string, 1: string}|null [nama disk, path] atau null jika tidak ditemukan
      */
     protected function temukanBerkas(?string $path): ?array
     {
@@ -598,9 +577,10 @@ class DashboardController extends Controller
     /**
      * Mengunduh berkas lampiran proposal proyek.
      */
-    public function downloadProposal(int|string $id)
+    public function downloadProposal(Request $request, BerkasDokumenDosen $dokumen, int|string $id)
     {
-        $proposal = Proposal::findOrFail($id);
+        $proposal = Proposal::whereRelation('kelompok', 'kelas_id', session('dosen_active_class_id'))
+            ->whereRelation('kelompok.periode', 'is_aktif', true)->findOrFail($id);
 
         if (! $proposal->file_proposal) {
             abort(404, 'Berkas proposal tidak ditemukan.');
@@ -614,15 +594,16 @@ class DashboardController extends Controller
             abort(404, 'Berkas proposal tidak ditemukan.');
         }
 
-        return Storage::disk($berkas[0])->download($berkas[1], $downloadName);
+        return $dokumen->tampilkan($berkas[0], $berkas[1], $downloadName, $request->boolean('preview'));
     }
 
     /**
      * Mengunduh berkas lampiran bukti kegiatan logbook.
      */
-    public function downloadLogbook(int|string $id)
+    public function downloadLogbook(Request $request, BerkasDokumenDosen $dokumen, int|string $id)
     {
-        $logbook = LogbookMilestone::findOrFail($id);
+        $logbook = LogbookMilestone::whereRelation('kelompok', 'kelas_id', session('dosen_active_class_id'))
+            ->whereRelation('kelompok.periode', 'is_aktif', true)->findOrFail($id);
 
         if (! $logbook->file_bukti) {
             abort(404, 'Berkas logbook tidak ditemukan.');
@@ -637,7 +618,7 @@ class DashboardController extends Controller
             abort(404, 'Berkas bukti logbook tidak ditemukan.');
         }
 
-        return Storage::disk($berkas[0])->download($berkas[1], $downloadName);
+        return $dokumen->tampilkan($berkas[0], $berkas[1], $downloadName, $request->boolean('preview'));
     }
 
     /**
@@ -645,10 +626,15 @@ class DashboardController extends Controller
      */
     public function showMilestone(Kelompok $kelompok, Milestone $milestone)
     {
+        abort_unless($kelompok->periode?->is_aktif && (int) $kelompok->kelas_id === (int) session('dosen_active_class_id')
+            && (int) $kelompok->periode_id === (int) $milestone->periode_id, 404);
+
         $kelompok->load(['kelas', 'periode', 'dosen', 'anggotaKelompok.mahasiswa']);
 
         $mataKuliahList = MataKuliah::query()
             ->where('is_aktif', true)
+            ->whereHas('dosenPengampu', fn ($query) => $query
+                ->where('kelas_id', $kelompok->kelas_id)->where('dosen_id', Auth::guard('dosen')->id()))
             ->whereIn('nama_matkul', MahasiswaController::MATA_KULIAH_SIM_PBL)
             ->get()
             ->sortBy(fn (MataKuliah $mk) => array_search($mk->nama_matkul, MahasiswaController::MATA_KULIAH_SIM_PBL, true))
@@ -732,6 +718,7 @@ class DashboardController extends Controller
         $catatanEvaluasi = PenyelesaianMilestone::query()
             ->where('kelompok_id', $kelompok->id)
             ->where('milestone_id', $milestone->id)
+            ->whereIn('mata_kuliah_id', $mataKuliahList->modelKeys())
             ->whereNotNull('catatan')
             ->value('catatan');
 
@@ -741,7 +728,8 @@ class DashboardController extends Controller
             'laporanMatkul',
             'overallStatus',
             'latestSubmissionDate',
-            'catatanEvaluasi'
+            'catatanEvaluasi',
+            'anySubmitted'
         ));
     }
 
@@ -750,6 +738,9 @@ class DashboardController extends Controller
      */
     public function reviewMilestone(Request $request, Kelompok $kelompok, Milestone $milestone, CoordinatorActivityNotificationService $coordinatorNotifications)
     {
+        abort_unless($kelompok->periode?->is_aktif && (int) $kelompok->kelas_id === (int) session('dosen_active_class_id')
+            && (int) $kelompok->periode_id === (int) $milestone->periode_id, 404);
+
         $request->validate([
             'action' => 'required|in:setujui,revisi',
             'catatan' => 'nullable|string|max:2000',
@@ -768,9 +759,18 @@ class DashboardController extends Controller
         $dosen = Auth::guard('dosen')->user();
         $dosenId = $dosen?->id;
 
+        $mataKuliahBySlug = MataKuliah::query()
+            ->where('is_aktif', true)
+            ->whereIn('nama_matkul', MahasiswaController::MATA_KULIAH_SIM_PBL)
+            ->whereHas('dosenPengampu', fn ($query) => $query
+                ->where('kelas_id', $kelompok->kelas_id)->where('dosen_id', $dosenId))
+            ->get()->keyBy('slug');
+        abort_if($mataKuliahBySlug->isEmpty(), 403);
+
         $pengumpulanList = PengumpulanMilestone::query()
             ->where('kelompok_id', $kelompok->id)
             ->where('milestone_id', $milestone->id)
+            ->whereIn('mata_kuliah', $mataKuliahBySlug->keys())
             ->get();
 
         if ($pengumpulanList->isEmpty()) {
@@ -778,12 +778,6 @@ class DashboardController extends Controller
                 'milestone' => 'Belum ada laporan mata kuliah yang dapat direview untuk milestone ini.',
             ]);
         }
-
-        $mataKuliahBySlug = MataKuliah::query()
-            ->where('is_aktif', true)
-            ->whereIn('slug', $pengumpulanList->pluck('mata_kuliah')->filter()->unique())
-            ->get()
-            ->keyBy('slug');
 
         $statusPengumpulan = ($action === 'setujui') ? 'disetujui' : 'revisi';
         $statusPenyelesaian = ($action === 'setujui') ? 'selesai' : 'berjalan';
@@ -838,7 +832,7 @@ class DashboardController extends Controller
                     $dosen,
                     $action === 'setujui' ? 'Dosen Menyetujui Laporan Milestone' : 'Dosen Meminta Revisi Laporan Milestone',
                     'Laporan '.$milestone->judul.' milik '.$kelompok->nama_kelompok.' telah direview.',
-                    route('koordinator.kelompok.show', $kelompok)
+                    $kelompok
                 );
             }
         } catch (\Throwable $e) {

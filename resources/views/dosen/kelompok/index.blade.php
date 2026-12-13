@@ -2,7 +2,6 @@
 
 @php
     /** @var \Illuminate\Pagination\LengthAwarePaginator<\App\Models\Kelompok> $kelompokList */
-    /** @var \Illuminate\Support\Collection<int, string>|array<string> $daftarKelas */
     /** @var int|null $totalTerdaftar */
 @endphp
 
@@ -88,18 +87,7 @@
                 @endif
             </div>
 
-            <!-- Select Filters -->
-            @php
-                $aktifKelasFilter = $selectedKelas ?? request('kelas', '');
-            @endphp
             <div class="flex items-center gap-3 flex-wrap">
-                <select name="kelas" onchange="this.form.submit()" class="bg-white border border-[#E4DED5] text-[#1F1F1F] text-xs font-medium rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-[#2F5C4A] cursor-pointer">
-                    <option value="">Semua Kelas</option>
-                    @foreach(($daftarKelas ?? []) as $kls)
-                        <option value="{{ $kls }}" {{ $aktifKelasFilter === $kls ? 'selected' : '' }}>{{ $kls }}</option>
-                    @endforeach
-                </select>
-
                 <select name="status" onchange="this.form.submit()" class="bg-white border border-[#E4DED5] text-[#1F1F1F] text-xs font-medium rounded-xl px-3.5 py-2.5 focus:outline-none focus:border-[#2F5C4A] cursor-pointer">
                     <option value="">Semua status</option>
                     <option value="Berjalan" {{ request('status') == 'Berjalan' ? 'selected' : '' }}>Berjalan</option>
@@ -223,68 +211,8 @@
 
     @php
         $opsiPengingat = $daftarKelompokPengingat ?? collect($kelompokList->items());
-        $defaultTargetNama = $sinyalPengingat['kelompok_nama'] ?? ($opsiPengingat->first()->nama_kelompok ?? '');
     @endphp
 
-    <!-- Alert Catatan Bimbingan Aktif (Dinamis sesuai data kelompok dosen) -->
-    <div class="bg-[#2B221D] text-white p-4 sm:p-5 rounded-2xl flex items-center justify-between gap-4 flex-wrap">
-        <div class="flex items-center gap-3.5">
-            <div class="w-9 h-9 rounded-xl bg-[#3D312A] border border-[#52433A] flex items-center justify-center text-[#E3C184] font-bold flex-shrink-0">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
-                </svg>
-            </div>
-            <div>
-                <span class="text-[10px] uppercase tracking-wider text-[#B8A99A] font-bold block">CATATAN BIMBINGAN AKTIF</span>
-                <p class="text-xs text-[#F3EFEA] mt-0.5">
-                    @if(!empty($sinyalPengingat['judul']))
-                        <strong>{{ $sinyalPengingat['judul'] }}:</strong> {{ $sinyalPengingat['pesan'] }}
-                    @else
-                        Belum ada kelompok bimbingan yang terdaftar pada periode ini.
-                    @endif
-                </p>
-            </div>
-        </div>
-        @if($opsiPengingat->isNotEmpty())
-            <button type="button" onclick="openModalPengingat(@js($defaultTargetNama))" class="bg-[#EAD4A7] hover:bg-[#DFC38B] text-[#2B221D] text-xs font-bold px-4 py-2.5 rounded-xl transition-colors flex-shrink-0 cursor-pointer">
-                Kirim pengingat &rarr;
-            </button>
-        @endif
-    </div>
-
-    {{-- Riwayat Pengingat Bimbingan Terkirim --}}
-    <div class="mt-6 bg-white border border-[#E4DED5] rounded-2xl p-5 shadow-2xs">
-        <div class="flex items-center justify-between gap-2 mb-3">
-            <div>
-                <h2 class="font-bold text-[#1F1F1F] text-sm">Riwayat Pengingat Bimbingan</h2>
-                <p class="text-xs text-[#7D746D]">Daftar pengingat progres yang telah dikirim ke kelompok mahasiswa.</p>
-            </div>
-            <span class="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-[#F5F1EB] text-[#6E5B3E]">
-                {{ isset($riwayatPengingat) ? $riwayatPengingat->count() : 0 }} terkirim
-            </span>
-        </div>
-
-        @if(isset($riwayatPengingat) && $riwayatPengingat->isNotEmpty())
-            <div class="divide-y divide-[#EFEAE2] text-xs">
-                @foreach($riwayatPengingat as $riwayat)
-                    <div class="py-3 first:pt-1 last:pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                        <div class="min-w-0">
-                            <span class="font-bold text-[#1F1F1F]">{{ $riwayat['kelompok_nama'] }}</span>
-                            @if(!empty($riwayat['kelas']))
-                                <span class="text-[10px] font-semibold px-2 py-0.5 rounded bg-[#F5F1EB] text-[#6E5B3E] ml-1.5">{{ $riwayat['kelas'] }}</span>
-                            @endif
-                            <p class="text-[#7D746D] mt-0.5">{{ $riwayat['pesan'] }}</p>
-                        </div>
-                        <span class="text-[11px] text-[#8C7A6B] flex-shrink-0">
-                            {{ $riwayat['waktu']?->locale('id')->translatedFormat('d M Y, H:i') ?? '-' }}
-                        </span>
-                    </div>
-                @endforeach
-            </div>
-        @else
-            <p class="text-xs text-[#8C7A6B] py-2">Belum ada pengingat bimbingan yang dikirim pada periode ini.</p>
-        @endif
-    </div>
 
 </div>
 
@@ -303,7 +231,7 @@
                 <label class="block font-bold text-[#1F1F1F] mb-1.5">Kelompok Tujuan <span class="text-rose-500">*</span></label>
                 <select id="selectKelompokPengingat" name="kelompok_nama" required class="w-full bg-white border border-[#CFC7BC] rounded-xl p-2.5 text-[#1F1F1F] focus:border-[#2F5C4A] outline-none">
                     @foreach($opsiPengingat as $item)
-                        <option value="{{ $item->nama_kelompok }}" {{ ($item->nama_kelompok ?? '') === $defaultTargetNama ? 'selected' : '' }}>
+                        <option value="{{ $item->nama_kelompok }}">
                             {{ $item->nama_kelompok }} - {{ $item->judul_proyek }}{{ $item->pengingat_terakhir ? ' (Sudah diingatkan)' : '' }}
                         </option>
                     @endforeach

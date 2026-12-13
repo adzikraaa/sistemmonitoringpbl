@@ -52,7 +52,7 @@ class KoordinatorKelasManagementTest extends TestCase
             ]);
 
         $kelas = Kelas::query()->where('nama_kelas', 'SIB 3C')->firstOrFail();
-        $response->assertRedirect(route('koordinator.penugasan-dosen.index', ['kelas_id' => $kelas->id]));
+        $response->assertRedirect(route('koordinator.master-data.kelas', ['selected_id' => $kelas->id]));
         $this->assertNull($mahasiswa->fresh()->kelas_id);
         $this->assertDatabaseMissing('dosen_pengampu', ['kelas_id' => $kelas->id]);
     }

@@ -18,7 +18,7 @@ class DosenLogbookReviewTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function createSetup(): array
+    private function createSetup(string $namaKelas = 'SIB 3B'): array
     {
         $dosen = Dosen::create([
             'nama' => 'Dian Hanifudin Subhi',
@@ -37,7 +37,7 @@ class DosenLogbookReviewTest extends TestCase
         ]);
 
         $kelas = Kelas::create([
-            'nama_kelas' => 'SIB 3B',
+            'nama_kelas' => $namaKelas,
             'angkatan' => 2024,
             'is_aktif' => true,
             'periode_id' => $periode->id,
@@ -91,6 +91,7 @@ class DosenLogbookReviewTest extends TestCase
         $setup = $this->createSetup();
 
         $response = $this->actingAs($setup['dosen'], 'dosen')
+            ->withSession(['dosen_active_class_id' => $setup['kelompok']->kelas_id])
             ->get(route('dosen.laporan-aktivitas.logbook', $setup['logbook']->id));
 
         $response->assertOk()
@@ -114,8 +115,10 @@ class DosenLogbookReviewTest extends TestCase
             'password' => 'secret123',
             'nidn' => '0099887711',
         ]);
+        $koordinatorDemo = $this->buatKoordinatorDemo();
 
         $response = $this->actingAs($setup['dosen'], 'dosen')
+            ->withSession(['dosen_active_class_id' => $setup['kelompok']->kelas_id])
             ->post(route('dosen.laporan-aktivitas.logbook.review', $setup['logbook']->id), [
                 'action' => 'setujui',
                 'feedback' => 'Sangat bagus, lanjutkan implementasi token refresh.',
@@ -139,6 +142,44 @@ class DosenLogbookReviewTest extends TestCase
             'judul' => 'Dosen Menyetujui Logbook',
             'dibaca_pada' => null,
         ]);
+        $this->assertSame(0, $koordinatorDemo->notifikasi()->count());
+    }
+
+    public function test_koordinator_demo_melihat_notifikasi_dari_review_logbook_kelas_demo(): void
+    {
+        $setup = $this->createSetup(Kelas::NAMA_DEMO_PBL);
+        $koordinator = $this->buatKoordinatorDemo();
+
+        $this->actingAs($koordinator, 'koordinator')->get(route('koordinator.notifikasi'))
+            ->assertOk()->assertSee('Tidak ada notifikasi');
+
+        $this->actingAs($setup['dosen'], 'dosen')
+            ->withSession(['dosen_active_class_id' => $setup['kelompok']->kelas_id])
+            ->post(route('dosen.laporan-aktivitas.logbook.review', $setup['logbook']->id), ['action' => 'setujui'])
+            ->assertSessionHas('success');
+
+        $this->actingAs($koordinator, 'koordinator')->get(route('koordinator.notifikasi'))
+            ->assertOk()
+            ->assertSee('Dosen Menyetujui Logbook')
+            ->assertSee($setup['logbook']->judul)
+            ->assertSee($setup['dosen']->nama)
+            ->assertSee('aria-label="1 notifikasi belum dibaca"', false);
+
+        $this->post(route('koordinator.notifikasi.mark-all-read'), ['buka_notifikasi' => 1])
+            ->assertRedirect(route('koordinator.notifikasi'));
+        $this->get(route('koordinator.notifikasi'))
+            ->assertOk()->assertSee('Dosen Menyetujui Logbook')
+            ->assertDontSee('aria-label="1 notifikasi belum dibaca"', false);
+    }
+
+    private function buatKoordinatorDemo(): Koordinator
+    {
+        return Koordinator::create([
+            'nama' => 'Koordinator Demo',
+            'email' => Koordinator::EMAIL_DEMO,
+            'password' => 'secret123',
+            'nidn' => Koordinator::NIDN_DEMO,
+        ]);
     }
 
     public function test_dosen_can_request_revision_with_feedback(): void
@@ -146,6 +187,7 @@ class DosenLogbookReviewTest extends TestCase
         $setup = $this->createSetup();
 
         $response = $this->actingAs($setup['dosen'], 'dosen')
+            ->withSession(['dosen_active_class_id' => $setup['kelompok']->kelas_id])
             ->post(route('dosen.laporan-aktivitas.logbook.review', $setup['logbook']->id), [
                 'action' => 'revisi',
                 'feedback' => 'Tolong perbaiki penanganan kendala race condition pada session.',
@@ -170,6 +212,7 @@ class DosenLogbookReviewTest extends TestCase
         $setup = $this->createSetup();
 
         $response = $this->actingAs($setup['dosen'], 'dosen')
+            ->withSession(['dosen_active_class_id' => $setup['kelompok']->kelas_id])
             ->post(route('dosen.laporan-aktivitas.logbook.review', $setup['logbook']->id), [
                 'action' => 'revisi',
                 'feedback' => '',
@@ -187,6 +230,7 @@ class DosenLogbookReviewTest extends TestCase
 
         // Mengakses laporan aktivitas dengan filter jenis=logbook
         $response = $this->actingAs($setup['dosen'], 'dosen')
+            ->withSession(['dosen_active_class_id' => $setup['kelompok']->kelas_id])
             ->get(route('dosen.laporan-aktivitas', ['jenis' => 'logbook']));
 
         $response->assertOk()
@@ -208,6 +252,7 @@ class DosenLogbookReviewTest extends TestCase
         ]);
 
         $response = $this->actingAs($setup['dosen'], 'dosen')
+            ->withSession(['dosen_active_class_id' => $setup['kelompok']->kelas_id])
             ->get(route('dosen.laporan-aktivitas.logbook.download', $setup['logbook']->id));
 
         $response->assertOk();
@@ -224,6 +269,7 @@ class DosenLogbookReviewTest extends TestCase
         ]);
 
         $response = $this->actingAs($setup['dosen'], 'dosen')
+            ->withSession(['dosen_active_class_id' => $setup['kelompok']->kelas_id])
             ->get(route('dosen.laporan-aktivitas.logbook.download', $setup['logbook']->id));
 
         $response->assertNotFound();

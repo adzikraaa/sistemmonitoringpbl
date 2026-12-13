@@ -47,28 +47,6 @@
     margin: 0;
 }
 
-/* Refresh button */
-.dd-refresh-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 9px 18px;
-    background: #fff;
-    border: 1.5px solid #CFC7BC;
-    border-radius: 10px;
-    color: #2D2621;
-    font-size: 13.5px;
-    font-weight: 600;
-    font-family: 'Inter', sans-serif;
-    cursor: pointer;
-    white-space: nowrap;
-    flex-shrink: 0;
-    align-self: flex-start;
-    margin-top: 8px;
-    transition: background .15s, border-color .15s;
-    text-decoration: none;
-}
-.dd-refresh-btn:hover { background: #F5EFE6; border-color: #B5AA9C; }
 
 /* ── Summary grid ─────────────────────────────────────────────────── */
 .dd-summary-grid {
@@ -506,13 +484,6 @@
             </h1>
             <p class="dd-subtitle">Ringkasan kelompok yang membutuhkan perhatianmu hari ini.</p>
         </div>
-        <button class="dd-refresh-btn" onclick="window.location.reload()">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="23 4 23 10 17 10"/>
-                <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
-            </svg>
-            Perbarui data
-        </button>
     </div>
 
     {{-- ── 4 Stat Cards ────────────────────────────────────────────── --}}

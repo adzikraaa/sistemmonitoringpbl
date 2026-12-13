@@ -2,7 +2,12 @@
 
 namespace Tests\Feature;
 
+use App\Models\Dosen;
+use App\Models\Kelas;
+use App\Models\Kelompok;
 use App\Models\Koordinator;
+use App\Models\Mahasiswa;
+use App\Models\Milestone;
 use App\Models\Periode;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -10,6 +15,63 @@ use Tests\TestCase;
 class KoordinatorPeriodeTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_ganti_periode_menyembunyikan_data_lama_sampai_periode_asalnya_diaktifkan_kembali(): void
+    {
+        $koordinator = $this->buatKoordinator();
+        $periodeLama = $this->buatPeriode('Ganjil', '2025/2026', true);
+        $periodeBaru = $this->buatPeriode('Genap', '2026/2027', false);
+        $kelas = Kelas::create([
+            'nama_kelas' => 'SIB Periode Lama', 'periode_id' => $periodeLama->id, 'is_aktif' => true,
+        ]);
+        $dosen = Dosen::create([
+            'nama' => 'Dosen Periode', 'email' => 'dosen-periode@test.com', 'nidn' => '900000011',
+            'password' => 'password123', 'is_aktif' => true,
+        ]);
+        $mahasiswa = Mahasiswa::create([
+            'nama' => 'Mahasiswa Periode', 'email' => 'mahasiswa-periode@test.com', 'nim' => '202500001',
+            'password' => 'password123', 'kelas_id' => $kelas->id, 'is_aktif' => true,
+        ]);
+        $kelompok = Kelompok::create([
+            'nama_kelompok' => 'Kelompok Periode Lama', 'kelas_id' => $kelas->id, 'periode_id' => $periodeLama->id,
+            'dosen_id' => $dosen->id, 'tanggal_dibuat' => '2025-09-01',
+        ]);
+        $kelompok->mahasiswa()->attach($mahasiswa->id, ['is_ketua' => true, 'role_label' => 'Ketua']);
+        $milestone = Milestone::create([
+            'periode_id' => $periodeLama->id, 'judul' => 'Milestone Periode Lama', 'kode' => 'M01', 'urutan' => 1,
+        ]);
+
+        $this->actingAs($mahasiswa, 'mahasiswa')->get(route('mahasiswa.pilih-semester'))
+            ->assertOk()->assertSee('Kelompok Periode Lama')->assertSee('SIB Periode Lama');
+
+        $this->actingAs($koordinator, 'koordinator')->post(route('koordinator.periode.activate', $periodeBaru))
+            ->assertRedirect(route('koordinator.periode.index'));
+        $this->get(route('koordinator.dashboard'))->assertOk()->assertViewHas('totalKelompok', 0);
+        $this->get(route('koordinator.kelompok.index'))->assertOk()->assertDontSee('Kelompok Periode Lama');
+        $this->get(route('koordinator.kelompok.show', $kelompok))->assertNotFound();
+        $this->get(route('koordinator.master-data.kelas'))->assertOk()->assertDontSee('SIB Periode Lama');
+        $this->get(route('koordinator.penugasan-dosen.index'))->assertOk()->assertDontSee('SIB Periode Lama');
+        $this->get(route('koordinator.milestone-global.index'))->assertOk()->assertDontSee('Milestone Periode Lama');
+
+        $this->actingAs($dosen, 'dosen')->withSession([
+            'dosen.semester_id' => (string) $periodeLama->id, 'dosen_active_class_id' => $kelas->id,
+        ])->get(route('dosen.dashboard'))
+            ->assertRedirect(route('dosen.pilih-semester'))
+            ->assertSessionMissing('dosen_active_class_id');
+
+        $this->actingAs($mahasiswa, 'mahasiswa')->get(route('mahasiswa.pilih-semester'))
+            ->assertOk()->assertSee('Genap 2026/2027')
+            ->assertSee('Anda belum tergabung dalam kelompok pada periode ini.')
+            ->assertDontSee('Kelompok Periode Lama')->assertDontSee('SIB Periode Lama');
+
+        $this->assertSame($periodeLama->id, $kelompok->refresh()->periode_id);
+        $this->assertSame($periodeLama->id, $milestone->refresh()->periode_id);
+
+        $this->actingAs($koordinator, 'koordinator')->post(route('koordinator.periode.activate', $periodeLama))
+            ->assertRedirect(route('koordinator.periode.index'));
+        $this->get(route('koordinator.kelompok.index'))->assertOk()->assertSee('Kelompok Periode Lama');
+        $this->get(route('koordinator.milestone-global.index'))->assertOk()->assertSee('Milestone Periode Lama');
+    }
 
     public function test_periode_baru_dari_riwayat_dapat_diaktifkan(): void
     {

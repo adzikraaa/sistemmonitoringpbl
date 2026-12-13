@@ -40,29 +40,17 @@ class DosenController extends Controller
             ->where('is_aktif', true)
             ->orderByDesc('tanggal_mulai')
             ->get();
-        if ($periodes->isEmpty()) {
-            return [
-                [
-                    'id' => 'smt5',
-                    'tingkat' => 'PBL TINGKAT III',
-                    'nama' => 'Semester 5',
-                    'tahun' => 'Tahun Akademik 2026/2027',
-                    'status' => 'berjalan',
-                    'deskripsi' => 'Periode PBL yang sedang berlangsung.',
-                    'progress' => 56,
-                    'minggu_ke' => 9,
-                    'total_minggu' => 16,
-                    'status_penilaian' => null,
-                ],
-            ];
-        }
 
         return $periodes->map(function (Periode $periode): array {
             $tanggalMulai = $periode->tanggal_mulai;
             $tanggalSelesai = $periode->tanggal_selesai;
             $sedangBerjalan = $periode->is_aktif && $tanggalMulai?->lte(today()) && $tanggalSelesai?->gte(today());
-            $totalMinggu = $tanggalMulai && $tanggalSelesai ? max(1, (int) ceil($tanggalMulai->diffInDays($tanggalSelesai) / 7)) : null;
-            $mingguKe = $sedangBerjalan && $tanggalMulai ? min($totalMinggu, max(1, (int) ceil($tanggalMulai->diffInDays(today()) / 7) + 1)) : null;
+            $totalMinggu = $tanggalMulai && $tanggalSelesai
+                ? max(1, (int) floor($tanggalMulai->diffInDays($tanggalSelesai) / 7) + 1)
+                : null;
+            $mingguKe = $sedangBerjalan
+                ? (int) floor($tanggalMulai->diffInDays(today()) / 7) + 1
+                : null;
 
             return [
                 'id' => (string) $periode->id,
@@ -113,6 +101,9 @@ class DosenController extends Controller
             ],
         ]);
 
+        if ((string) $request->session()->get('dosen.semester_id') !== (string) $validated['semester_id']) {
+            $request->session()->forget('dosen_active_class_id');
+        }
         $request->session()->put('dosen.semester_id', $validated['semester_id']);
 
         return redirect()->route('dosen.dashboard');
@@ -135,28 +126,11 @@ class DosenController extends Controller
         // Cari data semester yang dipilih
         $semester = collect($this->semesterData())->firstWhere('id', (string) $semesterId);
 
-        $periode = is_numeric($semesterId)
-            ? Periode::query()->find($semesterId)
-            : (Periode::query()->where('nama_periode', 'like', '%'.str_replace('smt', '', (string) $semesterId).'%')->first()
-                ?? Periode::query()->where('is_aktif', true)->first()
-                ?? Periode::query()->latest()->first());
-
-        // Jika semester tidak ditemukan sama sekali, reset dan redirect
-        if (! $semester && ! $periode) {
-            $request->session()->forget('dosen.semester_id');
+        if (! $semester) {
+            $request->session()->forget(['dosen.semester_id', 'dosen_active_class_id']);
 
             return redirect()->route('dosen.pilih-semester')
-                ->with('error', 'Semester tidak ditemukan. Silakan pilih ulang.');
-        }
-
-        if (! $semester && $periode) {
-            $semester = [
-                'id' => (string) $periode->id,
-                'tingkat' => mb_strtoupper($periode->nama_periode),
-                'nama' => $periode->nama_periode,
-                'tahun' => 'Tahun Akademik '.$periode->tahun_akademik,
-                'status' => $periode->is_aktif ? 'berjalan' : 'selesai',
-            ];
+                ->with('error', 'Periode aktif berubah. Silakan pilih semester kembali.');
         }
 
         // Ambil dosen yang sedang login
@@ -166,11 +140,7 @@ class DosenController extends Controller
         $kelasIdsPengampu = $dosen?->dosenPengampu()->pluck('kelas_id')->filter()->unique() ?? collect();
 
         $kelompokRelations = ['kelas', 'anggotaKelompok.mahasiswa', 'logbookMilestone', 'proposal', 'pengumpulanMilestone'];
-        $kelompokDbQuery = Kelompok::with($kelompokRelations);
-
-        if ($periode) {
-            $kelompokDbQuery->where('periode_id', $periode->id);
-        }
+        $kelompokDbQuery = Kelompok::with($kelompokRelations)->where('periode_id', $semesterId);
 
         if ($dosen) {
             $kelompokDbQuery->where(function ($q) use ($dosen, $kelasIdsPengampu) {
@@ -182,13 +152,6 @@ class DosenController extends Controller
         }
 
         $kelompokDb = $kelompokDbQuery->get();
-
-        // Fallback jika belum ada kelompok yang terhubung langsung, tampilkan kelompok yang ada di periode ini
-        if ($kelompokDb->isEmpty()) {
-            $kelompokDb = Kelompok::with($kelompokRelations)
-                ->when($periode, fn ($q) => $q->where('periode_id', $periode->id))
-                ->get();
-        }
 
         $progressByKelompok = app(ProgressService::class)->untukDaftar($kelompokDb);
 
@@ -383,6 +346,10 @@ class DosenController extends Controller
 
         if ($request->expectsJson() || $request->ajax()) {
             return response()->json(['success' => true, 'message' => 'Semua notifikasi ditandai sudah dibaca.']);
+        }
+
+        if ($request->boolean('buka_notifikasi')) {
+            return redirect()->route('dosen.notifikasi');
         }
 
         return back()->with('success', 'Semua notifikasi berhasil ditandai sudah dibaca.');

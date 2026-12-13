@@ -1,6 +1,6 @@
 @extends('layouts.koordinator')
 
-@section('title', 'Notifikasi & Aktivitas Sistem')
+@section('title', 'Notifikasi')
 
 @push('styles')
 <style>
@@ -20,15 +20,6 @@
         flex-wrap: wrap;
     }
 
-    .notif-eyebrow {
-        font-size: 11px;
-        font-weight: 700;
-        letter-spacing: 0.12em;
-        text-transform: uppercase;
-        color: #8C7A6A;
-        margin: 0 0 4px;
-    }
-
     .notif-title {
         font-family: 'DM Serif Display', Georgia, serif;
         font-size: 28px;
@@ -41,82 +32,6 @@
         font-size: 13.5px;
         color: #7D7063;
         margin: 0;
-    }
-
-    /* Summary Stats Grid */
-    .notif-stats {
-        display: grid;
-        grid-template-columns: repeat(3, 1fr);
-        gap: 16px;
-        margin-bottom: 24px;
-    }
-
-    .notif-stat-card {
-        background: #FFFFFF;
-        border: 1px solid #E8E2D8;
-        border-radius: 14px;
-        padding: 16px 20px;
-        box-shadow: 0 1px 3px rgba(0,0,0,0.02);
-    }
-
-    .notif-stat-label {
-        font-size: 11px;
-        font-weight: 600;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-        color: #8C7A6A;
-        margin: 0 0 6px;
-    }
-
-    .notif-stat-value {
-        font-family: 'DM Serif Display', Georgia, serif;
-        font-size: 26px;
-        color: #2D2621;
-        margin: 0;
-        line-height: 1.1;
-    }
-
-    /* Filter & Search Toolbar */
-    .notif-toolbar {
-        background: #FFFFFF;
-        border: 1px solid #E8E2D8;
-        border-radius: 14px;
-        padding: 12px 18px;
-        margin-bottom: 20px;
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 14px;
-        flex-wrap: wrap;
-    }
-
-    .notif-tabs {
-        display: flex;
-        gap: 6px;
-        flex-wrap: wrap;
-    }
-
-    .notif-tab-btn {
-        background: transparent;
-        border: none;
-        padding: 6px 14px;
-        border-radius: 20px;
-        font-size: 12px;
-        font-weight: 600;
-        color: #7D7063;
-        cursor: pointer;
-        transition: all 0.15s ease;
-        font-family: inherit;
-    }
-
-    .notif-tab-btn:hover {
-        background: #F4EFEA;
-        color: #2D2621;
-    }
-
-    .notif-tab-btn.active {
-        background: #2D2621;
-        color: #FFFFFF;
     }
 
     /* Notification Items List */
@@ -236,28 +151,6 @@
         color: #9C8E80;
     }
 
-    .notif-action-btn {
-        display: inline-flex;
-        align-items: center;
-        gap: 6px;
-        font-size: 12px;
-        font-weight: 600;
-        color: #7A5129;
-        text-decoration: none;
-        padding: 4px 10px;
-        background: #F8F4EE;
-        border-radius: 6px;
-        transition: all 0.15s ease;
-        border: 0;
-        cursor: pointer;
-        font-family: inherit;
-    }
-
-    .notif-action-btn:hover {
-        background: #EFE8DE;
-        color: #4A3118;
-    }
-
     .notif-dot {
         width: 8px;
         height: 8px;
@@ -273,15 +166,6 @@
         color: #8C7A6A;
     }
 
-    @media (max-width: 768px) {
-        .notif-stats {
-            grid-template-columns: 1fr;
-        }
-        .notif-toolbar {
-            flex-direction: column;
-            align-items: stretch;
-        }
-    }
 </style>
 @endpush
 
@@ -299,9 +183,8 @@
     {{-- Header --}}
     <div class="notif-header">
         <div>
-            <p class="notif-eyebrow">RUANG KOORDINATOR · PUSAT PEMBERITAHUAN</p>
-            <h1 class="notif-title">Notifikasi & Aktivitas Sistem</h1>
-            <p class="notif-desc">Pantau aktivitas review, revisi, persetujuan, dan pembaruan progres yang dilakukan dosen.</p>
+            <h1 class="notif-title">Notifikasi</h1>
+            <p class="notif-desc">Pemberitahuan tentang aktivitas proyek PBL.</p>
         </div>
 
         @if($unreadCount > 0)
@@ -315,38 +198,8 @@
         @endif
     </div>
 
-    {{-- Stats Cards --}}
-    <div class="notif-stats">
-        <div class="notif-stat-card">
-            <p class="notif-stat-label">Total Notifikasi</p>
-            <p class="notif-stat-value">{{ $totalNotif }}</p>
-        </div>
-        <div class="notif-stat-card">
-            <p class="notif-stat-label">Belum Dibaca</p>
-            <p class="notif-stat-value" style="color: {{ $unreadCount > 0 ? '#C0392B' : '#2D2621' }};">{{ $unreadCount }}</p>
-        </div>
-        <div class="notif-stat-card">
-            <p class="notif-stat-label">Menunggu Tindakan</p>
-            <p class="notif-stat-value" style="color: #7A5129;">{{ $actionCount }}</p>
-        </div>
-    </div>
-
-    {{-- Filter Toolbar --}}
-    <div class="notif-toolbar">
-        <div class="notif-tabs">
-            <button type="button" class="notif-tab-btn active" onclick="filterNotif('all', this)">Semua</button>
-            <button type="button" class="notif-tab-btn" onclick="filterNotif('unread', this)">Belum Dibaca ({{ $unreadCount }})</button>
-            <button type="button" class="notif-tab-btn" onclick="filterNotif('proposal', this)">Proposal</button>
-            <button type="button" class="notif-tab-btn" onclick="filterNotif('penugasan', this)">Dosen Penilai</button>
-            <button type="button" class="notif-tab-btn" onclick="filterNotif('kelompok', this)">Milestone</button>
-            <button type="button" class="notif-tab-btn" onclick="filterNotif('sistem', this)">Sistem</button>
-        </div>
-
-        <span style="font-size: 12px; color: #8C7A6A;" id="notifCounterText">Menampilkan {{ count($notifikasi) }} notifikasi</span>
-    </div>
-
     {{-- Notifications List --}}
-    <div class="notif-list" id="notifListContainer">
+    <div class="notif-list">
         @forelse($notifikasi as $item)
             @php
                 $catClass = match($item['kategori']) {
@@ -356,9 +209,7 @@
                     default     => 'sistem',
                 };
             @endphp
-            <div class="notif-item {{ !$item['is_read'] ? 'notif-item--unread' : '' }}" 
-                 data-kategori="{{ $item['kategori'] }}" 
-                 data-read="{{ $item['is_read'] ? 'true' : 'false' }}">
+            <div class="notif-item {{ !$item['is_read'] ? 'notif-item--unread' : '' }}">
                 
                 {{-- Icon --}}
                 <div class="notif-icon-wrap notif-icon--{{ $catClass }}">
@@ -395,15 +246,6 @@
                     <div class="notif-content-bottom">
                         <span class="notif-time">{{ $item['waktu'] }}</span>
 
-                        @if(!empty($item['action_url']))
-                            <form method="POST" action="{{ route('koordinator.notifikasi.mark-read', $item['id']) }}">
-                                @csrf
-                                <button type="submit" class="notif-action-btn">
-                                    <span>{{ $item['action_label'] }}</span>
-                                    <span style="font-size: 13px;">→</span>
-                                </button>
-                            </form>
-                        @endif
                     </div>
                 </div>
 
@@ -425,41 +267,5 @@
 
 </div>
 
-<script>
-function filterNotif(type, btn) {
-    // Active class
-    document.querySelectorAll('.notif-tab-btn').forEach(b => b.classList.remove('active'));
-    btn.classList.add('active');
-
-    const items = document.querySelectorAll('.notif-item');
-    let visibleCount = 0;
-
-    items.forEach(item => {
-        const cat = item.getAttribute('data-kategori');
-        const isRead = item.getAttribute('data-read') === 'true';
-
-        let show = false;
-        if (type === 'all') {
-            show = true;
-        } else if (type === 'unread') {
-            show = !isRead;
-        } else {
-            show = (cat === type);
-        }
-
-        if (show) {
-            item.style.display = 'flex';
-            visibleCount++;
-        } else {
-            item.style.display = 'none';
-        }
-    });
-
-    const counter = document.getElementById('notifCounterText');
-    if (counter) {
-        counter.textContent = 'Menampilkan ' + visibleCount + ' notifikasi';
-    }
-}
-</script>
 @endsection
 

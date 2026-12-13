@@ -23,6 +23,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 class MahasiswaController extends Controller
 {
@@ -55,9 +56,15 @@ class MahasiswaController extends Controller
     private function sharedViewData(): array
     {
         $mahasiswa = Auth::guard('mahasiswa')->user();
+        $periodeAktif = Periode::query()->where('is_aktif', true)
+            ->orderByDesc('tanggal_mulai')->orderByDesc('id')->first();
 
         if ($mahasiswa) {
             $mahasiswa->loadMissing('kelas');
+        }
+        $kelas = $mahasiswa?->kelas;
+        if ($kelas?->periode_id !== $periodeAktif?->id) {
+            $kelas = null;
         }
 
         $unreadCount = $mahasiswa
@@ -67,8 +74,9 @@ class MahasiswaController extends Controller
         return [
             'userName' => $mahasiswa?->nama ?? 'Mahasiswa',
             'userNim' => $mahasiswa?->nim ?? '-',
-            'userKelas' => $mahasiswa?->kelas?->nama_kelas ?? '-',
-            'userProdi' => $mahasiswa?->kelas?->prodi ?? 'Teknologi Informasi',
+            'userKelas' => $kelas?->nama_kelas ?? '-',
+            'userProdi' => $kelas?->prodi ?? 'Teknologi Informasi',
+            'periodeAktif' => $periodeAktif,
             'unreadMhsNotifCount' => $unreadCount,
         ];
     }
@@ -117,6 +125,7 @@ class MahasiswaController extends Controller
             'anggota' => $anggota,
             'tahapan' => $this->tahapanDashboard($proposal),
             'aktivitasTerbaru' => $aktivitasTerbaru,
+            'notifikasiTerbaru' => $mahasiswa?->notifikasi()->latest()->orderByDesc('id')->limit(3)->get() ?? collect(),
         ]));
     }
 
@@ -307,9 +316,9 @@ class MahasiswaController extends Controller
                 'versi' => $versiLabel,
                 'judul' => $dbProposal->judul,
                 'deskripsi' => $dbProposal->deskripsi,
-                'latar_belakang' => $dbProposal->latar_belakang,
+
                 'tujuan' => $dbProposal->tujuan,
-                'metode' => $dbProposal->metode,
+
                 'file_proposal' => $dbProposal->file_proposal,
                 'file_name' => $dbProposal->nama_berkas,
                 'file_url' => $dbProposal->file_proposal ? route('mahasiswa.proposal.download', $dbProposal->id) : null,
@@ -325,9 +334,9 @@ class MahasiswaController extends Controller
                 'versi' => 'VERSI -',
                 'judul' => 'Belum ada proposal',
                 'deskripsi' => 'Ajukan proposal pertama untuk kelompok ini.',
-                'latar_belakang' => 'Belum ada data.',
+
                 'tujuan' => 'Belum ada data.',
-                'metode' => 'Belum ada data.',
+
                 'file_proposal' => null,
                 'file_name' => '',
                 'file_url' => null,
@@ -460,6 +469,12 @@ class MahasiswaController extends Controller
 
         if ($request->wantsJson() || $request->ajax()) {
             return response()->json(['success' => true]);
+        }
+
+        if ($request->boolean('buka_notifikasi')) {
+            $semester = $request->integer('semester');
+
+            return redirect()->route('mahasiswa.notifikasi', $semester ? ['semester' => $semester] : []);
         }
 
         return back()->with('success', 'Semua notifikasi ditandai sudah dibaca.');
@@ -794,13 +809,13 @@ class MahasiswaController extends Controller
             return $prefix;
         }
 
-        if ($urutan > 0 && preg_match('/^milestone\s*0*'.$urutan.'\b[\s:\-â€“â€”]*(.*)$/iu', $judulRaw, $matches)) {
+        if ($urutan > 0 && preg_match('/^milestone\s*0*'.$urutan.'\b[\s:\-–—]*(.*)$/iu', $judulRaw, $matches)) {
             $sisaJudul = trim($matches[1]);
 
-            return $sisaJudul !== '' ? $prefix.' â€“ '.$sisaJudul : $prefix;
+            return $sisaJudul !== '' ? $prefix.' – '.$sisaJudul : $prefix;
         }
 
-        return $prefix.' â€“ '.$judulRaw;
+        return $prefix.' – '.$judulRaw;
     }
 
     /**
@@ -1056,8 +1071,6 @@ class MahasiswaController extends Controller
             'judul' => 'required|string|max:255',
             'deskripsi' => 'required|string',
             'tujuan' => 'required|string',
-            'latar_belakang' => 'nullable|string',
-            'metode' => 'nullable|string',
             'file_proposal' => 'required|file|mimes:pdf|max:2048',
         ], [
             'judul.required' => 'Judul proyek wajib diisi.',
@@ -1069,13 +1082,13 @@ class MahasiswaController extends Controller
             'file_proposal.max' => 'Ukuran berkas proposal melebihi batas maksimal 2 MB. Harap gunakan berkas dengan ukuran lebih kecil.',
         ]);
 
-        $latarBelakang = $validated['latar_belakang'] ?? '-';
-        $metode = $validated['metode'] ?? '-';
-
         $existingProposal = Proposal::query()
             ->where('kelompok_id', $kelompok->id)
             ->latest()
             ->first();
+        if ($existingProposal) {
+            $this->pastikanProposalDapatDiubah($existingProposal);
+        }
         $nextVersion = $existingProposal ? (($existingProposal->riwayatProposal()->max('versi') ?? 1) + 1) : 1;
 
         $file = $request->file('file_proposal');
@@ -1085,17 +1098,15 @@ class MahasiswaController extends Controller
             $safeOriginalName .= '.pdf';
         }
         $fileName = 'v'.$nextVersion.'_'.$safeOriginalName;
-        $filePath = $file->storeAs('proposals/'.$kelompok->id, $fileName, 'local');
+        $filePath = $file->storeAs('proposals/'.$kelompok->id.'/'.Str::uuid(), $fileName, 'local');
 
         try {
             DB::transaction(function () use (
                 $validated,
                 $kelompok,
-                $latarBelakang,
-                $metode,
-                $filePath,
-                $nextVersion
+                $filePath
             ) {
+                Kelompok::query()->lockForUpdate()->findOrFail($kelompok->id);
                 $existingProposal = Proposal::query()
                     ->where('kelompok_id', $kelompok->id)
                     ->lockForUpdate()
@@ -1103,12 +1114,12 @@ class MahasiswaController extends Controller
                     ->first();
 
                 if ($existingProposal) {
+                    $this->pastikanProposalDapatDiubah($existingProposal);
+                    $nextVersion = ($existingProposal->riwayatProposal()->max('versi') ?? 1) + 1;
                     $existingProposal->update([
                         'judul' => $validated['judul'],
                         'deskripsi' => $validated['deskripsi'],
-                        'latar_belakang' => $latarBelakang,
                         'tujuan' => $validated['tujuan'],
-                        'metode' => $metode,
                         'file_proposal' => $filePath,
                         'status' => 'diajukan',
                         'catatan_revisi' => null,
@@ -1131,9 +1142,9 @@ class MahasiswaController extends Controller
                     'kelompok_id' => $kelompok->id,
                     'judul' => $validated['judul'],
                     'deskripsi' => $validated['deskripsi'],
-                    'latar_belakang' => $latarBelakang,
+                    'latar_belakang' => '-',
                     'tujuan' => $validated['tujuan'],
-                    'metode' => $metode,
+                    'metode' => '-',
                     'file_proposal' => $filePath,
                     'status' => 'diajukan',
                     'catatan_revisi' => null,
@@ -1191,12 +1202,12 @@ class MahasiswaController extends Controller
             ? Proposal::where('kelompok_id', $kelompok->id)->findOrFail($id)
             : Proposal::where('kelompok_id', $kelompok->id)->latest()->firstOrFail();
 
+        $this->pastikanProposalDapatDiubah($proposal);
+
         $validated = $request->validate([
             'judul' => 'required|string|max:255',
             'deskripsi' => 'required|string',
             'tujuan' => 'required|string',
-            'latar_belakang' => 'nullable|string',
-            'metode' => 'nullable|string',
             'file_proposal' => 'nullable|file|mimes:pdf|max:2048',
         ], [
             'judul.required' => 'Judul proyek wajib diisi.',
@@ -1206,9 +1217,6 @@ class MahasiswaController extends Controller
             'file_proposal.mimes' => 'Format berkas proposal harus berupa PDF (.pdf).',
             'file_proposal.max' => 'Ukuran berkas proposal melebihi batas maksimal 2 MB. Harap gunakan berkas dengan ukuran lebih kecil.',
         ]);
-
-        $latarBelakang = $validated['latar_belakang'] ?? $proposal->latar_belakang ?: '-';
-        $metode = $validated['metode'] ?? $proposal->metode ?: '-';
 
         $filePath = $proposal->file_proposal;
         $fileUploaded = false;
@@ -1222,7 +1230,7 @@ class MahasiswaController extends Controller
                 $safeOriginalName .= '.pdf';
             }
             $fileName = 'v'.$nextVersion.'_'.$safeOriginalName;
-            $filePath = $file->storeAs('proposals/'.$kelompok->id, $fileName, 'local');
+            $filePath = $file->storeAs('proposals/'.$kelompok->id.'/'.Str::uuid(), $fileName, 'local');
             $fileUploaded = true;
         }
 
@@ -1230,18 +1238,16 @@ class MahasiswaController extends Controller
             DB::transaction(function () use (
                 $proposal,
                 $validated,
-                $latarBelakang,
-                $metode,
-                $filePath,
-                $nextVersion
+                $filePath
             ) {
 
+                $proposal = Proposal::query()->lockForUpdate()->findOrFail($proposal->id);
+                $this->pastikanProposalDapatDiubah($proposal);
+                $nextVersion = ($proposal->riwayatProposal()->max('versi') ?? 1) + 1;
                 $proposal->update([
                     'judul' => $validated['judul'],
                     'deskripsi' => $validated['deskripsi'],
-                    'latar_belakang' => $latarBelakang,
                     'tujuan' => $validated['tujuan'],
-                    'metode' => $metode,
                     'file_proposal' => $filePath,
                     'status' => 'diajukan',
                     'catatan_revisi' => null,
@@ -1308,6 +1314,8 @@ class MahasiswaController extends Controller
 
         try {
             DB::transaction(function () use ($proposal) {
+                $proposal = Proposal::query()->lockForUpdate()->findOrFail($proposal->id);
+                $this->pastikanProposalDapatDiubah($proposal);
                 if ($proposal->file_proposal && Storage::disk('local')->exists($proposal->file_proposal)) {
                     Storage::disk('local')->delete($proposal->file_proposal);
                 }
@@ -1321,6 +1329,8 @@ class MahasiswaController extends Controller
                 $proposal->riwayatProposal()->delete();
                 $proposal->delete();
             });
+        } catch (ValidationException $e) {
+            throw $e;
         } catch (\Throwable $e) {
             return redirect()->route('mahasiswa.proposal')->withErrors([
                 'general' => 'Gagal menghapus proposal: '.$e->getMessage(),
@@ -1328,6 +1338,15 @@ class MahasiswaController extends Controller
         }
 
         return redirect()->route('mahasiswa.proposal')->with('success', 'Proposal berhasil dihapus. Anda dapat mengajukan proposal baru.');
+    }
+
+    private function pastikanProposalDapatDiubah(Proposal $proposal): void
+    {
+        if (in_array($proposal->statusNormalized(), [Proposal::STATUS_DISETUJUI, 'approved'], true)) {
+            throw ValidationException::withMessages([
+                'general' => 'Proposal yang sudah disetujui tidak dapat diubah.',
+            ]);
+        }
     }
 
     /**

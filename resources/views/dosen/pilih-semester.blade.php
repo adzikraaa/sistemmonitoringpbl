@@ -438,7 +438,7 @@
 
         <div class="dp-grid" id="dp-grid">
 
-            @foreach($semesters as $smt)
+            @forelse($semesters as $smt)
             @php
                 $isBerjalan = $smt['status'] === 'berjalan';
             @endphp
@@ -488,7 +488,7 @@
                 @if($isBerjalan && $smt['progress'] !== null)
                 <div class="dp-card__progress-wrap">
                     <div class="dp-card__progress-label">
-                        <span class="dp-card__progress-label-left">Progres PBL</span>
+                        <span class="dp-card__progress-label-left">Minggu Akademik</span>
                         <span>Minggu {{ $smt['minggu_ke'] }} / {{ $smt['total_minggu'] }}</span>
                     </div>
                     <div class="dp-card__progress-bar">
@@ -512,7 +512,9 @@
                 </button>
 
             </div>
-            @endforeach
+            @empty
+                <p>Koordinator belum mengaktifkan periode PBL.</p>
+            @endforelse
 
         </div>
 

@@ -12,6 +12,7 @@ use App\Models\Milestone;
 use App\Models\Notifikasi;
 use App\Models\PengumpulanMilestone;
 use App\Models\PenyelesaianMilestone;
+use App\Services\BerkasDokumenDosen;
 use App\Services\CoordinatorActivityNotificationService;
 use App\Services\PenyelesaianMilestoneService;
 use Illuminate\Http\Request;
@@ -35,6 +36,7 @@ class PenyelesaianMilestoneController extends Controller
             ->with(['mataKuliah', 'kelas'])
             ->where('dosen_id', $dosen->id)
             ->whereHas('kelas', fn ($query) => $query->where('is_aktif', true))
+            ->whereRelation('kelas.periode', 'is_aktif', true)
             ->whereHas('mataKuliah', fn ($query) => $query->where('is_aktif', true))
             ->get()
             ->filter(fn ($pengampu) => $pengampu->mataKuliah && $pengampu->kelas)
@@ -44,7 +46,7 @@ class PenyelesaianMilestoneController extends Controller
         $mataKuliahIds = $pengampuList->pluck('mata_kuliah_id')->unique()->values()->all();
         $mataKuliahSlugs = $pengampuList->pluck('mataKuliah.slug')->filter()->unique()->values()->all();
 
-        $kelompokByKelas = Kelompok::query()
+        $kelompokByKelas = Kelompok::periodeAktif()
             ->with('periode')
             ->whereIn('kelas_id', $kelasIds)
             ->orderBy('nama_kelompok')
@@ -104,6 +106,8 @@ class PenyelesaianMilestoneController extends Controller
         PenyelesaianMilestoneService $service,
         CoordinatorActivityNotificationService $coordinatorNotifications
     ) {
+        abort_unless($kelompok->periode?->is_aktif && (int) $kelompok->periode_id === (int) $milestone->periode_id, 404);
+
         /** @var Dosen|null $dosen */
         $dosen = Auth::guard('dosen')->user();
 
@@ -167,7 +171,7 @@ class PenyelesaianMilestoneController extends Controller
                 $dosen,
                 'Dosen Memperbarui Status Milestone',
                 'Status "'.$milestone->judul.'" untuk '.$mataKuliah->nama_matkul.' pada '.$kelompok->nama_kelompok.' diubah menjadi '.$statusLabel.'.',
-                route('koordinator.kelompok.show', $kelompok)
+                $kelompok
             );
         } catch (\Throwable $e) {
             // Failsafe notifikasi
@@ -199,6 +203,8 @@ class PenyelesaianMilestoneController extends Controller
      */
     public function download(Kelompok $kelompok, Milestone $milestone, MataKuliah $mataKuliah)
     {
+        abort_unless($kelompok->periode?->is_aktif && (int) $kelompok->periode_id === (int) $milestone->periode_id, 404);
+
         /** @var Dosen|null $dosen */
         $dosen = Auth::guard('dosen')->user();
 
@@ -231,7 +237,7 @@ class PenyelesaianMilestoneController extends Controller
         // 4. Unduh dengan nama asli file
         $downloadName = $pengumpulan->file_name ?: basename($pengumpulan->file_path);
 
-        return Storage::disk('local')->download($pengumpulan->file_path, $downloadName);
+        return app(BerkasDokumenDosen::class)->tampilkan('local', $pengumpulan->file_path, $downloadName, request()->boolean('preview'));
     }
 
     /**

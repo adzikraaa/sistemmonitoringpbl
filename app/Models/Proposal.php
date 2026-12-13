@@ -76,7 +76,7 @@ class Proposal extends Model
     public function statusLabel(): string
     {
         return match ($this->statusNormalized()) {
-            self::STATUS_DISETUJUI => 'Disetujui',
+            self::STATUS_DISETUJUI, 'approved' => 'Disetujui',
             self::STATUS_DITOLAK => 'Ditolak',
             self::STATUS_REVISI => 'Revisi',
             self::STATUS_DIAJUKAN, '' => 'Diajukan',

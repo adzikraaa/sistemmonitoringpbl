@@ -103,7 +103,7 @@ class PenugasanDosenTest extends TestCase
         $response->assertSee('Pemrograman Web Lanjut');
         $response->assertSee('Direktori dosen penilai');
         $response->assertSee('DOSEN PENILAI TERSEDIA');
-        $response->assertSee('KELAS TERLIPUT');
+        $response->assertDontSee('KELAS TERLIPUT');
     }
 
     public function test_koordinator_can_assign_lecturer_to_one_course(): void

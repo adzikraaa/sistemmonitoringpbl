@@ -2,7 +2,7 @@
 
 @section('title', 'Review Milestone - ' . ($milestone->judul ?: 'Laporan Capaian'))
 @section('breadcrumb', 'Laporan aktivitas')
-@section('meta_description', 'Evaluasi laporan capaian milestone terpadu tiga mata kuliah kelompok PBL.')
+@section('meta_description', 'Evaluasi laporan capaian milestone untuk mata kuliah yang diampu.')
 
 @push('styles')
 <style>
@@ -254,6 +254,9 @@
                                         </span>
                                     </div>
                                 </div>
+                                @if($item['file_ext'] === 'PDF')
+                                    <a href="{{ route('dosen.penyelesaian-milestone.download', [$kelompok->id, $milestone->id, $mk->id, 'preview' => 1]) }}" target="_blank" rel="noopener" class="sim-btn-secondary">Lihat dokumen</a>
+                                @endif
                                 <a href="{{ route('dosen.penyelesaian-milestone.download', [$kelompok->id, $milestone->id, $mk->id]) }}" style="display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border-radius: 8px; background: #FFFFFF; border: 1px solid var(--sim-border); color: var(--sim-text-dark); text-decoration: none;" title="Unduh berkas laporan">
                                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                                 </a>
@@ -306,9 +309,10 @@
                     SARAN &amp; MASUKAN MILESTONE {{ $milestone->urutan ?? 1 }}
                 </p>
                 <p style="font-size: 12.5px; color: var(--sim-text-muted); margin: 0 0 14px; line-height: 1.5;">
-                    Catatan evaluasi ini mencakup penilaian terpadu terhadap ketiga mata kuliah yang dikumpulkan kelompok untuk Milestone {{ $milestone->urutan ?? 1 }}.
+                    Catatan dan keputusan hanya berlaku untuk laporan mata kuliah yang Anda ampu.
                 </p>
 
+                @if($anySubmitted)
                 <form action="{{ route('dosen.laporan-aktivitas.milestone.review', [$kelompok->id, $milestone->id]) }}" method="POST">
                     @csrf
 
@@ -335,6 +339,9 @@
                         </button>
                     </div>
                 </form>
+                @else
+                    <p>Belum ada laporan dari mata kuliah yang Anda ampu untuk milestone ini.</p>
+                @endif
             </div>
 
             {{-- 2. Anggota Kelompok List --}}

@@ -208,41 +208,47 @@
     }
 
     .sim-kelompok-table-wrap {
-        background: rgba(255,255,255,0.18);
+        background: #fff;
         border: 1px solid #d8cdbd;
         border-radius: 12px;
-        overflow: hidden;
+        overflow-x: auto;
     }
 
     .sim-kelompok-table {
         width: 100%;
+        min-width: 880px;
         border-collapse: collapse;
-        table-layout: auto;
+        table-layout: fixed;
     }
 
     .sim-kelompok-table thead th {
-        background: #e7e0d6;
+        background: #f1ebe2;
         color: #5f564f;
         text-transform: uppercase;
         letter-spacing: 0.08em;
         font-size: 11px;
         text-align: left;
-        padding: 15px 14px;
+        padding: 12px 14px;
         border-bottom: 1px solid #d8cab7;
     }
 
-    .sim-kelompok-table tbody td {
-        padding: 18px 14px;
-        border-bottom: 1px solid #e3d9ca;
-        vertical-align: middle;
-        font-size: 14px;
+    .sim-kelompok-table tbody :is(th, td) {
+        padding: 15px 14px;
+        border-bottom: 1px solid #e9e0d5;
+        vertical-align: top;
+        font-size: 13px;
         color: #2b2927;
         overflow-wrap: anywhere;
-        word-break: break-word;
+        text-align: left;
+        font-weight: 400;
+    }
+
+    .sim-kelompok-table tbody tr:last-child > * {
+        border-bottom: 0;
     }
 
     .sim-kelompok-table tbody tr:hover {
-        background: rgba(255,255,255,0.12);
+        background: #faf7f2;
     }
 
     .sim-kelompok-code {
@@ -255,11 +261,17 @@
     }
 
     .sim-kelompok-name {
+        display: inline-block;
         font-size: 17px;
         font-weight: 700;
         color: #2b2927;
         line-height: 1.3;
         font-family: Georgia, 'Times New Roman', serif;
+    }
+
+    .sim-kelompok-name:hover {
+        text-decoration: underline;
+        text-underline-offset: 3px;
     }
 
     .sim-kelompok-people {
@@ -275,18 +287,41 @@
         font-weight: 600;
     }
 
-    .sim-kelompok-milestone {
-        min-width: 150px;
+    .sim-kelompok-pengampu-list {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+    }
+
+    .sim-kelompok-pengampu + .sim-kelompok-pengampu {
+        margin-top: 6px;
+        padding-top: 6px;
+        border-top: 1px solid #eee7df;
+    }
+
+    .sim-kelompok-matkul {
+        color: #675c53;
+        font-size: 12px;
+        line-height: 1.4;
+    }
+
+    .sim-kelompok-progress-summary {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 2px 6px;
+        margin-bottom: 6px;
+        font-variant-numeric: tabular-nums;
     }
 
     .sim-kelompok-progress {
         position: relative;
         width: 100%;
-        height: 8px;
+        height: 6px;
         border-radius: 999px;
         background: #dbd2c8;
         overflow: hidden;
-        margin-bottom: 6px;
     }
 
     .sim-kelompok-progress span {
@@ -309,11 +344,10 @@
         border-radius: 999px;
         font-size: 10px;
         font-weight: 700;
-        padding: 6px 12px;
+        padding: 4px 9px;
         border: 1px solid transparent;
         line-height: 1.3;
-        white-space: normal;
-        min-width: 120px;
+        white-space: nowrap;
         text-align: center;
     }
 
@@ -323,23 +357,17 @@
         border-color: #cfe6d7;
     }
 
-    .sim-kelompok-status.draft {
-        background: #f8efe5;
-        color: #bf7f39;
-        border-color: #efd9b8;
-    }
-
-    .sim-kelompok-status.pending {
-        background: #f9efe7;
-        color: #926127;
-        border-color: #ebd3a9;
+    .sim-kelompok-status.nonaktif {
+        background: #f5f2ee;
+        color: #6b625b;
+        border-color: #ddd5cc;
     }
 
     .sim-kelompok-actions {
         display: flex;
         align-items: center;
         justify-content: flex-start;
-        gap: 8px;
+        gap: 6px;
         white-space: normal;
         flex-wrap: wrap;
         min-width: 0;
@@ -375,10 +403,13 @@
         font-size: 10px;
         font-weight: 700;
         cursor: pointer;
-        min-width: 96px;
         height: auto;
         line-height: 1.4;
-        white-space: normal;
+        white-space: nowrap;
+    }
+
+    .sim-kelompok-action-btn:hover {
+        background: #f3ece1;
     }
 
     .sim-kelompok-member-search-wrap {
@@ -670,16 +701,6 @@
         border-color: #2d2927;
     }
 
-    @media (max-width: 980px) {
-        .sim-kelompok-table-wrap {
-            overflow-x: auto;
-        }
-
-        .sim-kelompok-table {
-            min-width: 900px;
-        }
-    }
-
     @media (max-width: 640px) {
         .sim-kelompok-header {
             align-items: flex-start;
@@ -717,7 +738,7 @@
                 </div>
                 <h1 class="sim-kelompok-title">Kelompok PBL</h1>
                 <div class="sim-kelompok-subtitle">
-                    Kelola proyek, rekan kerja, dan pembimbing kelompok PBL sesuai status aktif.
+                    Kelola proyek dan anggota kelompok PBL serta lihat dosen pengampu tiap kelas.
                 </div>
             </div>
 
@@ -760,7 +781,7 @@
                     name="search"
                     id="searchKelompok"
                     class="sim-kelompok-search sim-kelompok-input"
-                    placeholder="Cari kelompok, proyek, mahasiswa..."
+                    placeholder="Cari kelompok, proyek, mahasiswa, atau pengampu..."
                     aria-label="Cari kelompok"
                     value="{{ request('search') }}"
                 >
@@ -768,23 +789,22 @@
                 <select name="status" id="filterStatusKelompok" class="sim-kelompok-select" aria-label="Filter status" onchange="document.getElementById('form-filter-kelompok').submit()">
                     <option value="">Semua status</option>
                     <option value="Aktif" {{ request('status') === 'Aktif' ? 'selected' : '' }}>Aktif</option>
-                    <option value="Draft" {{ request('status') === 'Draft' ? 'selected' : '' }}>Draft</option>
-                    <option value="Ditangguhkan" {{ request('status') === 'Ditangguhkan' ? 'selected' : '' }}>Ditangguhkan</option>
+                    <option value="Nonaktif" {{ request('status') === 'Nonaktif' ? 'selected' : '' }}>Nonaktif</option>
                 </select>
             </form>
         </div>
 
         {{-- TABEL KELOMPOK --}}
-        <div class="sim-kelompok-table-wrap">
+        <div class="sim-kelompok-table-wrap" role="region" aria-label="Daftar Kelompok PBL" tabindex="0">
             <table class="sim-kelompok-table">
                 <thead>
                     <tr>
-                        <th style="width: 24%;">Kelompok / Proyek</th>
-                        <th style="width: 16%;">Anggota</th>
-                        <th style="width: 17%;">Dosen Pembimbing</th>
-                        <th style="width: 13%;">Milestone</th>
-                        <th style="width: 17%;">Status</th>
-                        <th style="width: 13%;">Tindakan</th>
+                        <th scope="col" style="width: 22%;">Kelompok / Proyek</th>
+                        <th scope="col" style="width: 14%;">Anggota</th>
+                        <th scope="col" style="width: 28%;">Dosen Pengampu Kelas</th>
+                        <th scope="col" style="width: 13%;">Milestone</th>
+                        <th scope="col" style="width: 8%;">Status</th>
+                        <th scope="col" style="width: 15%;">Tindakan</th>
                     </tr>
                 </thead>
 
@@ -802,28 +822,24 @@
                                 ->map(fn($anggota) => $anggota->mahasiswa?->nama ?? '')
                                 ->filter()
                                 ->implode(' ');
+                            $daftarPengampu = $item->kelas?->dosenPengampu ?? collect();
+                            $kataKunciPengampu = $daftarPengampu->map(fn($pengampu) =>
+                                $pengampu->dosen->nama.' '.$pengampu->mataKuliah->nama_matkul
+                            )->implode(' ');
 
                             $searchText = implode(' ', [
                                 $item->nama_kelompok ?? '',
                                 $item->judul_proyek ?? '',
                                 $allMemberNames,
-                                $item->dosen?->nama ?? '',
+                                $kataKunciPengampu,
                             ]);
 
-                            $milestoneCount = $item->milestoneKelompok->count();
+                            $milestoneProgress = $progressByKelompok[$item->id];
 
-                            $milestonePercent = $milestoneCount > 0
-                                ? min(100, (int) (($milestoneCount / 5) * 100))
-                                : 20;
+                            $rawStatus = $item->status ?? ($item->dosen_id !== null ? 'Aktif' : 'Nonaktif');
+                            $status = $rawStatus === 'Aktif' ? 'Aktif' : 'Nonaktif';
 
-                            $status = $item->status ?? ($item->dosen ? 'Aktif' : 'Draft');
-
-                            $statusClass = match ($status) {
-                                'Aktif' => 'active',
-                                'Draft' => 'draft',
-                                'Ditangguhkan' => 'pending',
-                                default => 'active',
-                            };
+                            $statusClass = $status === 'Aktif' ? 'active' : 'nonaktif';
                         @endphp
 
                         <tr
@@ -831,40 +847,58 @@
                             data-status="{{ $status }}"
                             data-search="{{ strtolower($searchText) }}"
                         >
-                            <td>
-                                <span class="sim-kelompok-code">
-                                    {{ strtoupper($item->kelas?->nama_kelas ?? 'PBL') }}
-                                    •
-                                    {{ $item->periode?->nama_periode ?? '2026/2027' }}
-                                </span>
-
-                                <div class="sim-kelompok-name">
+                            <th scope="row">
+                                <a href="{{ route('koordinator.kelompok.show', $item) }}" class="sim-kelompok-name">
                                     {{ $item->nama_kelompok }}
-                                </div>
-                            </td>
+                                </a>
+                                <span class="sim-kelompok-code">
+                                    {{ $item->kelas?->nama_kelas ?? 'Kelas belum tersedia' }}
+                                    @if($item->periode)
+                                        · {{ $item->periode->nama_periode }}
+                                    @endif
+                                </span>
+                                @if($item->judul_proyek && $item->judul_proyek !== $item->nama_kelompok)
+                                    <div class="sim-kelompok-people">{{ $item->judul_proyek }}</div>
+                                @endif
+                            </th>
 
                             <td>
                                 <div class="sim-kelompok-people">
-                                    {{ $memberCount }} mahasiswa<br>
-                                    <span style="color:#5d5551;">
-                                        {{ implode(', ', $memberNames) ?: 'Belum ada anggota' }}
-                                    </span>
+                                    @if($memberCount > 0)
+                                        <strong>{{ $memberCount }} mahasiswa</strong>
+                                        <div>{{ implode(', ', $memberNames) }}</div>
+                                        @if($memberCount > count($memberNames))
+                                            <div>+{{ $memberCount - count($memberNames) }} lainnya</div>
+                                        @endif
+                                    @else
+                                        Belum ada anggota
+                                    @endif
                                 </div>
                             </td>
 
                             <td>
-                                <div class="sim-kelompok-dosen">
-                                    {{ $item->dosen?->nama ?? 'Belum ditugaskan' }}
-                                </div>
+                                @if($daftarPengampu->isEmpty())
+                                    <div class="sim-kelompok-people">Belum ada dosen pengampu</div>
+                                @else
+                                    <ul class="sim-kelompok-pengampu-list">
+                                        @foreach($daftarPengampu as $pengampu)
+                                            <li class="sim-kelompok-pengampu">
+                                                <div class="sim-kelompok-dosen">{{ $pengampu->dosen->nama }}</div>
+                                                <div class="sim-kelompok-matkul">{{ $pengampu->mataKuliah->nama_matkul }}</div>
+                                            </li>
+                                        @endforeach
+                                    </ul>
+                                @endif
                             </td>
 
-                            <td class="sim-kelompok-milestone">
-                                <div class="sim-kelompok-progress">
-                                    <span style="width: {{ $milestonePercent }}%"></span>
+                            <td>
+                                <div class="sim-kelompok-progress-summary">
+                                    <strong>{{ $milestoneProgress['persen'] }}%</strong>
+                                    <span class="sim-kelompok-progress-note">{{ $milestoneProgress['selesai'] }}/{{ $milestoneProgress['total'] }} selesai</span>
                                 </div>
-                                <span class="sim-kelompok-progress-note">
-                                    {{ $milestoneCount }}/5 selesai • {{ $milestonePercent }}%
-                                </span>
+                                <div class="sim-kelompok-progress" aria-hidden="true">
+                                    <span style="width: {{ $milestoneProgress['persen'] }}%"></span>
+                                </div>
                             </td>
 
                             <td>
@@ -1158,8 +1192,7 @@
 
                 <select id="statusKelompokSelect" class="sim-kelompok-status-select">
                     <option value="Aktif">Aktif</option>
-                    <option value="Draft">Draft</option>
-                    <option value="Ditangguhkan">Ditangguhkan</option>
+                    <option value="Nonaktif">Nonaktif</option>
                 </select>
             </div>
 
@@ -1195,24 +1228,6 @@
         </form>
     </div>
 </div>
-
-@php
-    $kelompokMahasiswaOptions = App\Models\Mahasiswa::where('is_aktif', true)
-        ->with('kelas')
-        ->orderBy('nama')
-        ->get()
-        ->map(function ($mhs) {
-            return [
-                'id' => (int) $mhs->id,
-                'nama' => $mhs->nama,
-                'nim' => $mhs->nim,
-                'kelas' => $mhs->kelas?->nama_kelas ?? 'Tanpa Kelas',
-                'label' => $mhs->nama . ' — ' . $mhs->nim . ' (' . ($mhs->kelas?->nama_kelas ?? 'Tanpa Kelas') . ')',
-            ];
-        })
-        ->values()
-        ->all();
-@endphp
 
 <script>
     const kelompokMahasiswaOptions = @json($kelompokMahasiswaOptions);
@@ -1499,7 +1514,7 @@
 
         const groupId = button.dataset.kelompokId;
         const groupName = button.dataset.kelompokName || 'Kelompok';
-        const currentStatus = button.dataset.currentStatus || 'Aktif';
+        const currentStatus = button.dataset.currentStatus === 'Aktif' ? 'Aktif' : 'Nonaktif';
 
         nameEl.textContent = groupName;
         currentEl.textContent = currentStatus;
@@ -1577,6 +1592,10 @@
         const groupId = modal ? modal.dataset.kelompokId : null;
 
         if (!form || !groupId) {
+            return;
+        }
+
+        if (status === 'Nonaktif' && !window.confirm('Nonaktifkan kelompok ini? Anggota akan diarahkan kembali ke halaman login.')) {
             return;
         }
 

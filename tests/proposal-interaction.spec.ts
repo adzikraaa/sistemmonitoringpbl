@@ -1,8 +1,25 @@
 import { test, expect } from '@playwright/test';
+import { execSync } from 'child_process';
 import * as path from 'path';
 import * as fs from 'fs';
 
+const BASE_URL = process.env.APP_URL || 'http://127.0.0.1:8010';
+
 test.describe('Verifikasi Interaktivitas Halaman Proposal Mahasiswa', () => {
+  const dummyPdfPath = path.resolve('temp-test-proposal.pdf');
+
+  test.afterEach(() => {
+    if (fs.existsSync(dummyPdfPath)) {
+      fs.unlinkSync(dummyPdfPath);
+    }
+
+    try {
+      execSync('php scripts/e2e-cleanup.php');
+    } catch {
+      // ignore
+    }
+  });
+
   test('Halaman proposal bebas dari SyntaxError & modal form berfungsi utuh', async ({ page }) => {
     const consoleErrors: string[] = [];
     const pageErrors: Error[] = [];
@@ -17,11 +34,15 @@ test.describe('Verifikasi Interaktivitas Halaman Proposal Mahasiswa', () => {
       pageErrors.push(err);
     });
 
-    // 1. Login sebagai Mahasiswa SIAKAD
-    const nim = process.env.SIAKAD_NIM || '244107060044';
-    const pwd = process.env.SIAKAD_PASSWORD || 'Adzikra_280706';
+    // 1. Login sebagai Mahasiswa dummy E2E
+    const nim = process.env.E2E_MAHASISWA_NIM || '';
+    const pwd = process.env.E2E_MAHASISWA_PASSWORD || '';
 
-    await page.goto('http://127.0.0.1:8000/login');
+    if (!nim || !pwd) {
+      throw new Error('Variabel E2E_MAHASISWA_NIM dan E2E_MAHASISWA_PASSWORD wajib diatur di .env.e2e.');
+    }
+
+    await page.goto(`${BASE_URL}/login`);
     await page.fill('input[name="identifier"]', nim);
     await page.fill('input[name="password"]', pwd);
     await page.click('button[type="submit"]');
@@ -30,7 +51,7 @@ test.describe('Verifikasi Interaktivitas Halaman Proposal Mahasiswa', () => {
     await page.waitForURL(/.*(mahasiswa\/pilih-semester|mahasiswa\/dashboard).*/);
 
     // 2. Kunjungi halaman proposal dengan query parameter semester=5
-    await page.goto('http://127.0.0.1:8000/mahasiswa/proposal?semester=5');
+    await page.goto(`${BASE_URL}/mahasiswa/proposal?semester=5`);
     await page.waitForLoadState('networkidle');
 
     // 3. Pastikan tidak ada SyntaxError maupun ReferenceError pada Console
@@ -83,7 +104,6 @@ test.describe('Verifikasi Interaktivitas Halaman Proposal Mahasiswa', () => {
     await page.fill('#field-tujuan', 'Tujuan proposal pengujian.');
 
     // Buat file PDF sementara untuk pengujian upload
-    const dummyPdfPath = path.resolve('temp-test-proposal.pdf');
     fs.writeFileSync(dummyPdfPath, '%PDF-1.4\n%EOF');
 
     // 10. Uji pemilihan dokumen proposal via file input
@@ -103,10 +123,5 @@ test.describe('Verifikasi Interaktivitas Halaman Proposal Mahasiswa', () => {
     await page.waitForURL(/.*mahasiswa\/proposal.*/);
     const successBox = page.locator('div:has-text("Proposal berhasil diajukan")').first();
     await expect(successBox).toBeVisible();
-
-    // Hapus file temporary
-    if (fs.existsSync(dummyPdfPath)) {
-      fs.unlinkSync(dummyPdfPath);
-    }
   });
 });

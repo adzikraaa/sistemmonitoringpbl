@@ -156,29 +156,9 @@ class Kelompok extends Model
         return $this->hasMany(PengumpulanMilestone::class);
     }
 
-    public function milestoneKelompok(): HasMany
-    {
-        return $this->hasMany(MilestoneKelompok::class);
-    }
-
     public function penyelesaianMilestone(): HasMany
     {
         return $this->hasMany(PenyelesaianMilestone::class);
-    }
-
-    public function pengumpulanDeliverable(): HasMany
-    {
-        return $this->hasMany(PengumpulanDeliverable::class);
-    }
-
-    public function penilaianKelompok(): HasMany
-    {
-        return $this->hasMany(PenilaianKelompok::class);
-    }
-
-    public function penilaianIndividu(): HasMany
-    {
-        return $this->hasMany(PenilaianIndividu::class);
     }
 
     public function riwayatPenugasan(): HasMany

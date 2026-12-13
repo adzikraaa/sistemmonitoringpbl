@@ -674,7 +674,6 @@
                                     onclick="pilihKelasEdit(
                                         {{ $kelas->id }},
                                         '{{ addslashes($kelas->nama_kelas) }}',
-                                        '{{ $tahunAngkatan }}',
                                         '{{ addslashes($kelas->prodi ?? 'D4 Sistem Informasi Bisnis') }}',
                                         {{ $mhsCount }},
                                         {{ $kelas->kelompok->count() }},
@@ -786,7 +785,7 @@
             @csrf
             @method('PUT')
 
-            {{-- Row 1: Nama Kelas & Angkatan --}}
+            {{-- Row 1: Nama Kelas --}}
             <div class="figma-form-row">
                 <div class="figma-form-group" style="margin: 0;">
                     <label class="figma-form-label" for="input-edit-nama">Nama kelas</label>
@@ -798,17 +797,6 @@
                            required maxlength="50">
                 </div>
 
-                <div class="figma-form-group" style="margin: 0;">
-                    <label class="figma-form-label" for="select-edit-angkatan">Angkatan</label>
-                    <select id="select-edit-angkatan" name="periode_id" class="figma-input-select" required>
-                        @foreach($periodeList as $p)
-                            @php $thn = substr($p->tahun_akademik, 0, 4); @endphp
-                            <option value="{{ $p->id }}" {{ ($currentKelas && $currentKelas->periode_id == $p->id) || $thn === '2025' ? 'selected' : '' }}>
-                                {{ $thn }}
-                            </option>
-                        @endforeach
-                    </select>
-                </div>
             </div>
 
             {{-- Row 2: Program Studi --}}

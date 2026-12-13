@@ -310,6 +310,26 @@ class MahasiswaProposalPersistenceTest extends TestCase
         ]);
     }
 
+    public function test_proposal_disetujui_terkunci_dari_edit_pengajuan_ulang_dan_hapus(): void
+    {
+        $this->fakeDisks();
+        $this->actingAs($this->mahasiswa, 'mahasiswa')
+            ->post(route('mahasiswa.proposal.store'), $this->payload('Proposal Terkunci'));
+        $proposal = Proposal::firstOrFail();
+        $proposal->update(['status' => 'disetujui']);
+
+        $this->get(route('mahasiswa.proposal'))->assertOk()
+            ->assertDontSee('onclick="openEditProposalModal()"', false)
+            ->assertDontSee('LATAR BELAKANG')
+            ->assertDontSee('METODE');
+        $this->put(route('mahasiswa.proposal.update', $proposal), $this->payload('Pengubahan'))
+            ->assertSessionHasErrors('general');
+        $this->post(route('mahasiswa.proposal.store'), $this->payload('Pengajuan Ulang'))
+            ->assertSessionHasErrors('general');
+        $this->delete(route('mahasiswa.proposal.destroy', $proposal))->assertSessionHasErrors('general');
+        $this->assertSame('Proposal Terkunci', $proposal->refresh()->judul);
+    }
+
     public function test_mahasiswa_dapat_menghapus_proposal(): void
     {
         $this->fakeDisks();

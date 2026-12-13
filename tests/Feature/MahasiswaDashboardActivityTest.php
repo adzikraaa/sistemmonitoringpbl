@@ -93,6 +93,38 @@ class MahasiswaDashboardActivityTest extends TestCase
             ->assertSee('Belum ada aktivitas logbook.');
     }
 
+    public function test_dashboard_kosong_tidak_menampilkan_notifikasi_contoh(): void
+    {
+        $this->actingAs($this->mahasiswa, 'mahasiswa')
+            ->get(route('mahasiswa.dashboard'))
+            ->assertOk()
+            ->assertSee('Belum ada notifikasi.')
+            ->assertDontSee('Proposal disetujui')
+            ->assertDontSee('Revisi proposal diperlukan')
+            ->assertDontSee('Jadwal bimbingan diperbarui');
+    }
+
+    public function test_dashboard_menampilkan_tiga_notifikasi_terbaru_milik_mahasiswa(): void
+    {
+        foreach (range(1, 4) as $nomor) {
+            $this->mahasiswa->notifikasi()->create([
+                'judul' => 'Pemberitahuan '.$nomor,
+                'isi' => 'Notifikasi milik mahasiswa yang login.',
+            ]);
+        }
+        $this->buatMahasiswa('2026704', 'Penerima Lain')->notifikasi()->create([
+            'judul' => 'Pemberitahuan pribadi akun lain',
+            'isi' => 'Notifikasi milik mahasiswa lain.',
+        ]);
+
+        $this->actingAs($this->mahasiswa, 'mahasiswa')
+            ->get(route('mahasiswa.dashboard'))
+            ->assertOk()
+            ->assertSeeInOrder(['Pemberitahuan 4', 'Pemberitahuan 3', 'Pemberitahuan 2'])
+            ->assertDontSee('Pemberitahuan 1')
+            ->assertDontSee('Pemberitahuan pribadi akun lain');
+    }
+
     public function test_aktivitas_mahasiswa_lain_tidak_tampil(): void
     {
         $mahasiswaLain = $this->buatMahasiswa('2026702', 'Mahasiswa Lain');

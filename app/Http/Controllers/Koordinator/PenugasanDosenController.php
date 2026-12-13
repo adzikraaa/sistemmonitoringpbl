@@ -25,31 +25,9 @@ class PenugasanDosenController extends Controller
      */
     public function index(Request $request)
     {
-        // 1. Ambil semester/periode aktif
-        $activePeriode = Periode::where('is_aktif', true)->first()
-            ?? Periode::latest()->first();
-
-        if (! $activePeriode) {
-            abort(500, 'Tidak ada periode/semester aktif di sistem.');
-        }
-
-        // 2. Daftar kelas aktif yang konsisten dengan Master Data
-        // Mengambil seluruh kelas aktif dari Master Data agar kelas yang tersedia di Master Data selalu muncul
-        $kelasList = Kelas::where('is_aktif', true)->orderBy('nama_kelas')->get();
-
-        if ($kelasList->isEmpty()) {
-            $kelasList = Kelas::orderBy('nama_kelas')->get();
-        }
-
-        // Pastikan kelas_id yang diminta (misalnya redirect dari Master Data) selalu termuat
-        $selectedKelasId = $request->query('kelas_id');
-        if ($selectedKelasId && ! $kelasList->contains('id', (int) $selectedKelasId)) {
-            $specifiedKelas = Kelas::find($selectedKelasId);
-            if ($specifiedKelas) {
-                $kelasList->push($specifiedKelas);
-                $kelasList = $kelasList->sortBy('nama_kelas')->values();
-            }
-        }
+        $activePeriode = Periode::where('is_aktif', true)->first();
+        $kelasList = Kelas::where('is_aktif', true)->whereRelation('periode', 'is_aktif', true)->orderBy('nama_kelas')->get();
+        $selectedKelasId = $request->integer('kelas_id');
 
         // Dukung pencarian nama kelas melalui parameter search jika ada
         if ($request->filled('search')) {
@@ -84,15 +62,11 @@ class PenugasanDosenController extends Controller
 
         // 6. Hitung Status Kelengkapan Per Kelas (Chips)
         $kelasChips = [];
-        $kelasTerliputCount = 0;
         $totalWajibPerKelas = $mataKuliahList->count() ?: 3;
 
         foreach ($kelasList as $kelas) {
             $countAssigned = $allPengampu->where('kelas_id', $kelas->id)->count();
             $isLengkap = ($countAssigned >= $totalWajibPerKelas);
-            if ($isLengkap) {
-                $kelasTerliputCount++;
-            }
 
             $kelasChips[] = [
                 'id' => $kelas->id,
@@ -110,16 +84,14 @@ class PenugasanDosenController extends Controller
             ? $allPengampu->where('kelas_id', $selectedKelas->id)
             : collect();
 
-        foreach ($mataKuliahList as $mk) {
+        foreach ($selectedKelas ? $mataKuliahList : [] as $mk) {
             $pengampu = $selectedKelasPengampu->firstWhere('mata_kuliah_id', $mk->id);
-            $kelasTerliputGlobal = $allPengampu->where('mata_kuliah_id', $mk->id)->unique('kelas_id')->count();
 
             $tableRows[] = [
                 'mata_kuliah_id' => $mk->id,
                 'nama_matkul' => $mk->nama_matkul,
                 'sks' => $mk->sks ?? 3,
                 'semester_label' => 'Semester 5',
-                'kelas_terliput' => $kelasTerliputGlobal,
                 'pengampu_id' => $pengampu?->id,
                 'dosen' => $pengampu?->dosen,
                 'is_assigned' => $pengampu !== null && $pengampu->dosen !== null,
@@ -135,7 +107,6 @@ class PenugasanDosenController extends Controller
 
         $metrik = [
             'dosen_tersedia' => $dosenTersediaCount,
-            'kelas_terliput_ratio' => "{$kelasTerliputCount} / ".max(1, $kelasList->count()),
             'mk_terliput_ratio' => "{$mkTerliputDiKelas} / {$totalWajibPerKelas}",
             'sisa_mk' => $sisaMataKuliah,
         ];
@@ -326,7 +297,8 @@ class PenugasanDosenController extends Controller
             ];
         });
 
-        $kelasList = Kelas::where('is_aktif', true)->orderBy('nama_kelas')->get(['id', 'nama_kelas', 'prodi']);
+        $kelasList = Kelas::where('is_aktif', true)->whereRelation('periode', 'is_aktif', true)
+            ->orderBy('nama_kelas')->get(['id', 'nama_kelas', 'prodi']);
         $mataKuliahList = MataKuliah::where('is_aktif', true)->orderBy('id')->get(['id', 'nama_matkul', 'sks']);
 
         return response()->json([

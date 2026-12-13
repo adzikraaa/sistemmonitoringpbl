@@ -103,6 +103,8 @@ class DosenMilestoneReviewTest extends TestCase
             ]);
         }
 
+        $dosen->dosenPengampu()->create(['kelas_id' => $kelas->id, 'mata_kuliah_id' => $mk1->id]);
+
         $file = UploadedFile::fake()->create('laporan-pwl.pdf', 500, 'application/pdf');
         $filePath = $file->store('milestone-submissions/1/1/pwl', 'local');
 
@@ -126,14 +128,15 @@ class DosenMilestoneReviewTest extends TestCase
         $setup = $this->createSetup();
 
         $response = $this->actingAs($setup['dosen'], 'dosen')
+            ->withSession(['dosen_active_class_id' => $setup['kelompok']->kelas_id])
             ->get(route('dosen.laporan-aktivitas.milestone', [$setup['kelompok'], $setup['milestone']]));
 
         $response->assertOk();
         $response->assertSee('MILESTONE 1');
         $response->assertSee('Kelompok 01');
         $response->assertSee('Pemrograman Web Lanjut');
-        $response->assertSee('Manajemen Proyek Sistem Informasi');
-        $response->assertSee('Penjaminan Mutu Perangkat Lunak');
+        $response->assertDontSee('Manajemen Proyek Sistem Informasi');
+        $response->assertDontSee('Penjaminan Mutu Perangkat Lunak');
         $response->assertSee('Fokus pada arsitektur RESTful API backend');
         $response->assertSee('Muhammad Raihan');
         $response->assertSee('Catatan Pembimbing');
@@ -142,8 +145,12 @@ class DosenMilestoneReviewTest extends TestCase
     public function test_dosen_dapat_menyetujui_laporan_milestone_dan_mengirim_notifikasi(): void
     {
         $setup = $this->createSetup();
+        $laporanLain = PengumpulanMilestone::where('mata_kuliah', $setup['mk1']->slug)->firstOrFail()->replicate();
+        $laporanLain->mata_kuliah = $setup['mk2']->slug;
+        $laporanLain->save();
 
         $response = $this->actingAs($setup['dosen'], 'dosen')
+            ->withSession(['dosen_active_class_id' => $setup['kelompok']->kelas_id])
             ->post(route('dosen.laporan-aktivitas.milestone.review', [$setup['kelompok'], $setup['milestone']]), [
                 'action' => 'setujui',
                 'catatan' => 'Capaian milestone 1 sangat baik. Lanjutkan ke sprint berikutnya.',
@@ -151,6 +158,7 @@ class DosenMilestoneReviewTest extends TestCase
 
         $response->assertRedirect(route('dosen.laporan-aktivitas.milestone', [$setup['kelompok'], $setup['milestone']]));
         $response->assertSessionHas('success');
+        $this->assertSame('diajukan', $laporanLain->refresh()->status);
 
         $this->assertDatabaseHas('pengumpulan_milestone', [
             'kelompok_id' => $setup['kelompok']->id,
@@ -188,6 +196,7 @@ class DosenMilestoneReviewTest extends TestCase
         $setup = $this->createSetup();
 
         $response = $this->actingAs($setup['dosen'], 'dosen')
+            ->withSession(['dosen_active_class_id' => $setup['kelompok']->kelas_id])
             ->post(route('dosen.laporan-aktivitas.milestone.review', [$setup['kelompok'], $setup['milestone']]), [
                 'action' => 'revisi',
                 'catatan' => 'Diagram ERD dan test plan testing unit belum lengkap.',
@@ -213,6 +222,7 @@ class DosenMilestoneReviewTest extends TestCase
         $setup = $this->createSetup();
 
         $response = $this->actingAs($setup['dosen'], 'dosen')
+            ->withSession(['dosen_active_class_id' => $setup['kelompok']->kelas_id])
             ->post(route('dosen.laporan-aktivitas.milestone.review', [$setup['kelompok'], $setup['milestone']]), [
                 'action' => 'revisi',
                 'catatan' => '',

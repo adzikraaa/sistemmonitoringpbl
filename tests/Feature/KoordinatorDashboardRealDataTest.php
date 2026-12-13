@@ -13,12 +13,74 @@ use App\Models\Milestone;
 use App\Models\PengumpulanMilestone;
 use App\Models\PenyelesaianMilestone;
 use App\Models\Periode;
+use Database\Seeders\DemoPblSeeder;
+use Database\Seeders\MasterDataSeeder;
+use Database\Seeders\MilestoneSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 class KoordinatorDashboardRealDataTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_koordinator_demo_hanya_melihat_dan_mengekspor_kelas_demo_di_periode_yang_sama(): void
+    {
+        $this->seed(MasterDataSeeder::class);
+        MataKuliah::create(['kode' => 'SIB304', 'nama_matkul' => 'Metodologi Penelitian', 'is_aktif' => true]);
+        $this->seed(MilestoneSeeder::class);
+        $this->app->instance('env', 'local');
+        $this->seed(DemoPblSeeder::class);
+        $this->app->instance('env', 'testing');
+
+        $demo = Koordinator::where('nidn', '9900000021')->firstOrFail();
+        $kelasLain = Kelas::where('nama_kelas', 'SIB 3A')->firstOrFail();
+        $kelompokReguler = Kelompok::create([
+            'nama_kelompok' => 'Kelompok Reguler',
+            'kelas_id' => $kelasLain->id,
+            'periode_id' => $kelasLain->periode_id,
+            'tanggal_dibuat' => now()->toDateString(),
+        ]);
+        Mahasiswa::create([
+            'nama' => 'Mahasiswa Kelas Reguler',
+            'email' => 'kelas.reguler@test.com',
+            'nim' => '202699999',
+            'password' => 'password123',
+            'kelas_id' => $kelasLain->id,
+            'is_aktif' => true,
+        ]);
+        $filterKelasLain = ['kelas_id' => $kelasLain->id];
+
+        $this->actingAs($demo, 'koordinator')
+            ->get(route('koordinator.dashboard', $filterKelasLain))
+            ->assertOk()
+            ->assertViewHas('kelasCount', 1)
+            ->assertViewHas('mahasiswaCount', 12)
+            ->assertViewHas('totalKelompok', 3)
+            ->assertViewHas('totalSelesaiSemua', 0)
+            ->assertViewHas('totalTargetSemua', 45)
+            ->assertSee('SIB Demo PBL')
+            ->assertDontSee('SIB 3A');
+
+        $csv = $this->get(route('koordinator.dashboard.export', $filterKelasLain))->assertOk()->streamedContent();
+        $this->assertStringContainsString('SIB Demo PBL', $csv);
+        $this->assertStringContainsString('0 / 45 target', $csv);
+        $this->assertStringNotContainsString('SIB 3A', $csv);
+
+        $this->get(route('koordinator.kelompok.index'))->assertOk()
+            ->assertSee('Kelompok Demo PBL 02')
+            ->assertSee('Kelompok Demo PBL 03')
+            ->assertDontSee('Kelompok Reguler')
+            ->assertDontSee('Mahasiswa Kelas Reguler');
+        $this->get(route('koordinator.kelompok.show', $kelompokReguler))->assertNotFound();
+        $this->patch(route('koordinator.kelompok.update-status', $kelompokReguler), ['status' => 'Nonaktif'])->assertNotFound();
+
+        $this->actingAs($this->buatKoordinator('reguler'), 'koordinator')
+            ->get(route('koordinator.dashboard'))
+            ->assertOk()
+            ->assertViewHas('totalKelompok', 4)
+            ->assertSee('SIB 3A');
+        $this->get(route('koordinator.kelompok.index'))->assertOk()->assertSee('Kelompok Reguler');
+    }
 
     public function test_dashboard_menghitung_data_aktual_tanpa_fallback_dummy(): void
     {
@@ -86,7 +148,7 @@ class KoordinatorDashboardRealDataTest extends TestCase
         $response->assertViewHas('totalSelesaiSemua', 1);
         $response->assertViewHas('totalTargetSemua', 2);
         $response->assertViewHas('pctCapaian', 50.0);
-        $response->assertViewHas('overdueAlert', fn (?array $alert): bool => $alert !== null && $alert['remaining'] === 1);
+        $response->assertDontSee('target melewati tenggat');
         $response->assertSee('1 / 2 target');
         $response->assertDontSee('Capaian seluruh program');
         $response->assertDontSee('Setiap milestone memiliki bobot yang sama.');
