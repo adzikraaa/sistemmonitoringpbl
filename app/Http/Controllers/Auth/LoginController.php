@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Models\Mahasiswa;
 use App\Services\DummyKelompokService;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Http;
@@ -26,6 +27,21 @@ class LoginController extends Controller
 
         $remember = $request->boolean('remember');
 
+        $demoIdentifiers = [
+            'mhs1' => '9900000001',
+            'mhs2' => '9900000002',
+            'mhs3' => '9900000003',
+            'mhs4' => '9900000004',
+            'dosen1' => '9900000011',
+            'dosen2' => '9900000012',
+            'dosen3' => '9900000013',
+            'koor1' => '9900000021',
+        ];
+        $demoIdentifier = $demoIdentifiers[strtolower(trim($request->identifier))] ?? $request->identifier;
+        if (in_array($demoIdentifier, $demoIdentifiers, true)) {
+            return $this->loginDemo($request, $demoIdentifier, $remember);
+        }
+
         // ─── 1. Coba Koordinator (lokal) ──────────────────────────────────────
         if (Auth::guard('koordinator')->attempt([
             'nidn' => $request->identifier,
@@ -46,8 +62,65 @@ class LoginController extends Controller
             return redirect()->route('dosen.pilih-semester');
         }
 
-        // ─── 3. Coba Mahasiswa via SIAKAD ────────────────────────────────────
+        // ─── 3. Coba Mahasiswa (lokal khusus E2E, tanpa SIAKAD live) ─────────
+        if (app()->environment('e2e')) {
+            if (Auth::guard('mahasiswa')->attempt([
+                'nim' => $request->identifier,
+                'password' => $request->password,
+            ], $remember)) {
+                $mahasiswa = Auth::guard('mahasiswa')->user();
+
+                if ($mahasiswa instanceof Mahasiswa) {
+                    app(DummyKelompokService::class)->ensureDummyKelompok($mahasiswa);
+                }
+
+                if ($mahasiswa?->kelompokPeriodeAktifNonaktif()) {
+                    return $this->tolakMahasiswaKelompokNonaktif($request);
+                }
+
+                $request->session()->regenerate();
+
+                return redirect()->route('mahasiswa.pilih-semester');
+            }
+
+            return back()
+                ->withInput($request->only('identifier'))
+                ->withErrors(['identifier' => 'NIM/Password salah.']);
+        }
+
+        // ─── 4. Coba Mahasiswa via SIAKAD ────────────────────────────────────
         return $this->loginViaSiakad($request, $remember);
+    }
+
+    private function loginDemo(Request $request, string $identifier, bool $remember): RedirectResponse
+    {
+        [$guard, $identityColumn, $email, $destination] = match ($identifier) {
+            '9900000021' => ['koordinator', 'nidn', 'koordinator@demo.sim-pbl.test', 'koordinator.dashboard'],
+            '9900000011', '9900000012', '9900000013' => ['dosen', 'nidn', $identifier.'@demo.sim-pbl.test', 'dosen.pilih-semester'],
+            default => ['mahasiswa', 'nim', $identifier.'@demo.sim-pbl.test', 'mahasiswa.pilih-semester'],
+        };
+        $credentials = [
+            $identityColumn => $identifier,
+            'email' => $email,
+            'password' => $request->password,
+        ];
+        if ($guard !== 'koordinator') {
+            $credentials['is_aktif'] = true;
+        }
+
+        if (app()->environment('local') && Auth::guard($guard)->attempt($credentials, $remember)) {
+            if ($guard === 'mahasiswa' && Auth::guard('mahasiswa')->user()->kelompokPeriodeAktifNonaktif()) {
+                return $this->tolakMahasiswaKelompokNonaktif($request);
+            }
+
+            $request->session()->regenerate();
+
+            return redirect()->route($destination);
+        }
+
+        return back()
+            ->withInput($request->only('identifier'))
+            ->withErrors(['identifier' => 'Username atau password salah.']);
     }
 
     /**
@@ -143,6 +216,10 @@ class LoginController extends Controller
         // Pastikan kelompok dummy otomatis terbentuk jika belum memiliki kelompok pada periode aktif
         app(DummyKelompokService::class)->ensureDummyKelompok($mahasiswa);
 
+        if ($mahasiswa->kelompokPeriodeAktifNonaktif()) {
+            return $this->tolakMahasiswaKelompokNonaktif($request);
+        }
+
         // Login mahasiswa ke guard 'mahasiswa'
         \Log::info('SIM-PBL Mahasiswa Login', [
             'input_nim' => $nim,
@@ -154,6 +231,17 @@ class LoginController extends Controller
         $request->session()->regenerate();
 
         return redirect()->route('mahasiswa.pilih-semester');
+    }
+
+    private function tolakMahasiswaKelompokNonaktif(Request $request): RedirectResponse
+    {
+        Auth::guard('mahasiswa')->logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return redirect()->route('login')->withErrors([
+            'kelompok' => 'Kelompok Anda telah dinonaktifkan oleh koordinator.',
+        ]);
     }
 
     public function logout(Request $request)

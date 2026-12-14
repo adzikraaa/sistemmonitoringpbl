@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\MahasiswaController;
+use App\Http\Middleware\EnsureKelompokMahasiswaAktif;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -17,7 +18,7 @@ Route::post('/login', [LoginController::class, 'login'])->middleware('throttle:5
 Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
 
 // ─── Ruang Mahasiswa (wajib login sebagai mahasiswa) ─────────────────────────
-Route::prefix('mahasiswa')->name('mahasiswa.')->middleware('auth:mahasiswa')->group(function () {
+Route::prefix('mahasiswa')->name('mahasiswa.')->middleware(['auth:mahasiswa', EnsureKelompokMahasiswaAktif::class])->group(function () {
     Route::get('/pilih-semester', [MahasiswaController::class, 'pilihSemester'])->name('pilih-semester');
     Route::get('/dashboard', [MahasiswaController::class, 'dashboard'])->name('dashboard');
     Route::get('/kelompok', [MahasiswaController::class, 'kelompok'])->name('kelompok');

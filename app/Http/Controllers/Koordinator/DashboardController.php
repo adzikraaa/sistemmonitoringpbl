@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Koordinator;
 
 use App\Http\Controllers\Controller;
+use App\Models\DosenPengampu;
 use App\Models\Kelas;
 use App\Models\Kelompok;
 use App\Models\Milestone;
@@ -23,20 +24,22 @@ class DashboardController extends Controller
         $periodeAktif = Periode::query()->where('is_aktif', true)
             ->orderByDesc('tanggal_mulai')->orderByDesc('id')->first();
 
-        $kelasList = Kelas::query()
-            ->where('is_aktif', true)
-            ->when($periodeAktif, fn (Builder $query) => $query->where('periode_id', $periodeAktif->id))
-            ->when(! $periodeAktif, fn (Builder $query) => $query->whereRaw('1 = 0'))
-            ->orderBy('nama_kelas')->get();
+        $kelasQuery = $this->kelasDashboard($periodeAktif, $request);
+        $kelasList = (clone $kelasQuery)->orderBy('nama_kelas')->get();
+        $mataKuliahDemoIds = $this->mataKuliahDemoIds($request, $kelasList->pluck('id'));
 
         $selectedKelasId = $request->integer('kelas_id') ?: null;
         if ($selectedKelasId !== null && ! $kelasList->contains('id', $selectedKelasId)) {
             $selectedKelasId = null;
         }
+        if ($mataKuliahDemoIds !== null) {
+            $selectedKelasId = $kelasList->first()?->id;
+        }
 
         $kelompokQuery = Kelompok::query()
             ->when($periodeAktif, fn (Builder $query) => $query->where('periode_id', $periodeAktif->id))
             ->when(! $periodeAktif, fn (Builder $query) => $query->whereRaw('1 = 0'))
+            ->when($mataKuliahDemoIds !== null, fn (Builder $query) => $query->whereIn('kelas_id', $kelasList->pluck('id')))
             ->when($selectedKelasId, fn (Builder $query) => $query->where('kelas_id', $selectedKelasId));
         $kelompokIds = (clone $kelompokQuery)->pluck('id');
         $totalKelompok = $kelompokIds->count();
@@ -51,9 +54,10 @@ class DashboardController extends Controller
         $milestones = Milestone::query()
             ->when($periodeAktif, fn (Builder $query) => $query->where('periode_id', $periodeAktif->id))
             ->when(! $periodeAktif, fn (Builder $query) => $query->whereRaw('1 = 0'))
-            ->withCount(['mataKuliah' => fn ($query) => $query->where('is_aktif', true)])
+            ->withCount(['mataKuliah' => fn ($query) => $query->where('is_aktif', true)
+                ->when($mataKuliahDemoIds !== null, fn ($query) => $query->whereKey($mataKuliahDemoIds))])
             ->orderBy('urutan')->orderBy('id')->get();
-        $selesaiPerMilestone = $this->selesaiPerMilestone($kelompokIds, $milestones->pluck('id'));
+        $selesaiPerMilestone = $this->selesaiPerMilestone($kelompokIds, $milestones->pluck('id'), $mataKuliahDemoIds);
         $palette = ['#4A3222', '#8B6240', '#B08060', '#C49A78', '#D6C4B2'];
         $milestoneChartData = $milestones->map(function (Milestone $milestone, int $index) use ($selesaiPerMilestone, $totalKelompok, $palette): array {
             $target = $totalKelompok * (int) $milestone->mata_kuliah_count;
@@ -65,8 +69,6 @@ class DashboardController extends Controller
                 'val' => $selesai,
                 'max' => $target,
                 'pct' => $target > 0 ? round($selesai / $target * 100, 1) : 0.0,
-                'remaining' => max(0, $target - $selesai),
-                'deadline' => $milestone->deadline,
                 'mata_kuliah_count' => (int) $milestone->mata_kuliah_count,
                 'color' => $palette[$index % count($palette)],
             ];
@@ -76,20 +78,17 @@ class DashboardController extends Controller
         $totalTargetSemua = (int) collect($milestoneChartData)->sum('max');
         $pctCapaian = $totalTargetSemua > 0 ? round($totalSelesaiSemua / $totalTargetSemua * 100, 1) : 0.0;
 
-        $rekapQuery = Kelas::query()
+        $rekapQuery = $kelasQuery
             ->with([
                 'dosenPengampu.dosen:id,nama',
-                'kelompok:id,kelas_id',
+                'kelompok' => fn ($query) => $query->select('id', 'kelas_id')->where('periode_id', $periodeAktif?->id),
                 'mahasiswa' => fn ($query) => $query->select('id', 'kelas_id')->where('is_aktif', true),
             ])
-            ->where('is_aktif', true)
-            ->when($periodeAktif, fn (Builder $query) => $query->where('periode_id', $periodeAktif->id))
-            ->when(! $periodeAktif, fn (Builder $query) => $query->whereRaw('1 = 0'))
             ->when($selectedKelasId, fn (Builder $query) => $query->whereKey($selectedKelasId))
             ->orderBy('nama_kelas');
         $rekapKelas = $rekapQuery->paginate(5)->withQueryString();
         $mappingCount = (int) $milestones->sum('mata_kuliah_count');
-        $selesaiPerKelas = $this->selesaiPerKelas($rekapKelas->getCollection()->pluck('id'), $milestones->pluck('id'));
+        $selesaiPerKelas = $this->selesaiPerKelas($rekapKelas->getCollection()->pluck('id'), $milestones->pluck('id'), $mataKuliahDemoIds);
 
         $rekapKelas->getCollection()->transform(function (Kelas $kelas) use ($mappingCount, $selesaiPerKelas): object {
             $dosenNames = $kelas->dosenPengampu->pluck('dosen.nama')->filter()->unique()->values();
@@ -111,9 +110,6 @@ class DashboardController extends Controller
             ];
         });
 
-        $overdueAlert = collect($milestoneChartData)
-            ->filter(fn (array $row): bool => $row['deadline']?->isPast() && $row['remaining'] > 0)
-            ->sortBy('deadline')->first();
         $namaKelasList = ($selectedKelasId ? $kelasList->where('id', $selectedKelasId) : $kelasList)
             ->pluck('nama_kelas')->join(' · ');
         $totalKelasCount = $kelasList->count();
@@ -122,7 +118,7 @@ class DashboardController extends Controller
             'periodeAktif', 'kelasList', 'totalKelasCount', 'selectedKelasId', 'kelasCount',
             'totalKelompok', 'mahasiswaCount', 'dosenPembimbingCount', 'kelompokDitugaskanCount',
             'milestoneChartData', 'totalSelesaiSemua', 'totalTargetSemua', 'pctCapaian',
-            'rekapKelas', 'namaKelasList', 'overdueAlert'
+            'rekapKelas', 'namaKelasList'
         ));
     }
 
@@ -131,25 +127,27 @@ class DashboardController extends Controller
         $periodeAktif = Periode::query()->where('is_aktif', true)
             ->orderByDesc('tanggal_mulai')->orderByDesc('id')->first();
         $selectedKelasId = $request->integer('kelas_id') ?: null;
-        $kelasList = Kelas::query()
+        $kelasList = $this->kelasDashboard($periodeAktif, $request)
             ->with([
                 'dosenPengampu.dosen:id,nama',
-                'kelompok:id,kelas_id',
+                'kelompok' => fn ($query) => $query->select('id', 'kelas_id')->where('periode_id', $periodeAktif?->id),
                 'mahasiswa' => fn ($query) => $query->select('id', 'kelas_id')->where('is_aktif', true),
             ])
-            ->where('is_aktif', true)
-            ->when($periodeAktif, fn (Builder $query) => $query->where('periode_id', $periodeAktif->id))
-            ->when(! $periodeAktif, fn (Builder $query) => $query->whereRaw('1 = 0'))
-            ->when($selectedKelasId, fn (Builder $query) => $query->whereKey($selectedKelasId))
+            ->when($selectedKelasId && ! $this->adalahKoordinatorDemo($request), fn (Builder $query) => $query->whereKey($selectedKelasId))
             ->orderBy('nama_kelas')->get();
+        $mataKuliahDemoIds = $this->mataKuliahDemoIds($request, $kelasList->pluck('id'));
+        if ($mataKuliahDemoIds !== null) {
+            $selectedKelasId = $kelasList->first()?->id;
+        }
         $milestoneIds = Milestone::query()
             ->when($periodeAktif, fn (Builder $query) => $query->where('periode_id', $periodeAktif->id))
             ->when(! $periodeAktif, fn (Builder $query) => $query->whereRaw('1 = 0'))->pluck('id');
         $mappingCount = DB::table('milestone_mata_kuliah')
             ->join('mata_kuliah', 'mata_kuliah.id', '=', 'milestone_mata_kuliah.mata_kuliah_id')
             ->where('mata_kuliah.is_aktif', true)
+            ->when($mataKuliahDemoIds !== null, fn (QueryBuilder $query) => $query->whereIn('mata_kuliah.id', $mataKuliahDemoIds))
             ->whereIn('milestone_mata_kuliah.milestone_id', $milestoneIds)->count();
-        $selesaiPerKelas = $this->selesaiPerKelas($kelasList->pluck('id'), $milestoneIds);
+        $selesaiPerKelas = $this->selesaiPerKelas($kelasList->pluck('id'), $milestoneIds, $mataKuliahDemoIds);
 
         $periodeSlug = $periodeAktif
             ? preg_replace('/[^a-zA-Z0-9]+/', '-', strtolower($periodeAktif->nama_periode.'-'.$periodeAktif->tahun_akademik))
@@ -185,31 +183,32 @@ class DashboardController extends Controller
     }
 
     /** @param Collection<int, int> $kelompokIds @param Collection<int, int> $milestoneIds @return Collection<int, int> */
-    private function selesaiPerMilestone(Collection $kelompokIds, Collection $milestoneIds): Collection
+    private function selesaiPerMilestone(Collection $kelompokIds, Collection $milestoneIds, ?Collection $mataKuliahDemoIds): Collection
     {
         if ($kelompokIds->isEmpty() || $milestoneIds->isEmpty()) {
             return collect();
         }
 
-        return $this->penyelesaianValidQuery()->whereIn('pm.kelompok_id', $kelompokIds)
+        return $this->penyelesaianValidQuery($mataKuliahDemoIds)->whereIn('pm.kelompok_id', $kelompokIds)
             ->whereIn('pm.milestone_id', $milestoneIds)->groupBy('pm.milestone_id')
             ->selectRaw('pm.milestone_id, COUNT(DISTINCT pm.id) as selesai')->pluck('selesai', 'pm.milestone_id');
     }
 
     /** @param Collection<int, int> $kelasIds @param Collection<int, int> $milestoneIds @return Collection<int, int> */
-    private function selesaiPerKelas(Collection $kelasIds, Collection $milestoneIds): Collection
+    private function selesaiPerKelas(Collection $kelasIds, Collection $milestoneIds, ?Collection $mataKuliahDemoIds): Collection
     {
         if ($kelasIds->isEmpty() || $milestoneIds->isEmpty()) {
             return collect();
         }
 
-        return $this->penyelesaianValidQuery()->join('kelompok as k', 'k.id', '=', 'pm.kelompok_id')
+        return $this->penyelesaianValidQuery($mataKuliahDemoIds)->join('kelompok as k', 'k.id', '=', 'pm.kelompok_id')
+            ->join('periode as pk', 'pk.id', '=', 'k.periode_id')->where('pk.is_aktif', true)
             ->whereIn('k.kelas_id', $kelasIds)->whereIn('pm.milestone_id', $milestoneIds)
             ->groupBy('k.kelas_id')->selectRaw('k.kelas_id, COUNT(DISTINCT pm.id) as selesai')
             ->pluck('selesai', 'k.kelas_id');
     }
 
-    private function penyelesaianValidQuery(): QueryBuilder
+    private function penyelesaianValidQuery(?Collection $mataKuliahDemoIds): QueryBuilder
     {
         return DB::table('penyelesaian_milestone as pm')
             ->join('mata_kuliah as mk', 'mk.id', '=', 'pm.mata_kuliah_id')
@@ -219,6 +218,29 @@ class DashboardController extends Controller
             ->join('pengumpulan_milestone as pg', function ($join): void {
                 $join->on('pg.kelompok_id', '=', 'pm.kelompok_id')->on('pg.milestone_id', '=', 'pm.milestone_id')->on('pg.mata_kuliah', '=', 'mk.slug');
             })
-            ->where('pm.status', PenyelesaianMilestone::STATUS_SELESAI)->where('mk.is_aktif', true);
+            ->where('pm.status', PenyelesaianMilestone::STATUS_SELESAI)->where('mk.is_aktif', true)
+            ->when($mataKuliahDemoIds !== null, fn (QueryBuilder $query) => $query->whereIn('pm.mata_kuliah_id', $mataKuliahDemoIds));
+    }
+
+    private function kelasDashboard(?Periode $periodeAktif, Request $request): Builder
+    {
+        return Kelas::query()
+            ->where('is_aktif', true)
+            ->when($periodeAktif, fn (Builder $query) => $query->where('periode_id', $periodeAktif->id))
+            ->when(! $periodeAktif, fn (Builder $query) => $query->whereRaw('1 = 0'))
+            ->when($this->adalahKoordinatorDemo($request), fn (Builder $query) => $query->where('nama_kelas', Kelas::NAMA_DEMO_PBL));
+    }
+
+    private function adalahKoordinatorDemo(Request $request): bool
+    {
+        return $request->user('koordinator')->adalahAkunDemo();
+    }
+
+    /** @param Collection<int, int> $kelasIds @return Collection<int, int>|null */
+    private function mataKuliahDemoIds(Request $request, Collection $kelasIds): ?Collection
+    {
+        return $this->adalahKoordinatorDemo($request)
+            ? DosenPengampu::whereIn('kelas_id', $kelasIds)->distinct()->pluck('mata_kuliah_id')
+            : null;
     }
 }

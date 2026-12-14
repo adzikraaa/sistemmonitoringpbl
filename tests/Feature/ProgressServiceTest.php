@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\Dosen;
 use App\Models\Kelas;
 use App\Models\Kelompok;
+use App\Models\Koordinator;
 use App\Models\LogbookMilestone;
 use App\Models\Mahasiswa;
 use App\Models\MataKuliah;
@@ -129,6 +130,24 @@ class ProgressServiceTest extends TestCase
         $this->assertSame(100.0, $hasil['persen']);
         $this->assertSame(6, $hasil['selesai']);
         $this->assertSame(6, $hasil['total']);
+    }
+
+    public function test_daftar_kelompok_koordinator_menampilkan_progres_milestone_aktual(): void
+    {
+        $koordinator = Koordinator::create([
+            'nama' => 'Koordinator Progres',
+            'email' => 'koordinator.progres@test.com',
+            'password' => 'password123',
+            'nidn' => '000111230',
+        ]);
+        $this->selesaikan($this->milestones[0], $this->mataKuliahA);
+        $this->selesaikan($this->milestones[1], $this->mataKuliahA, 'berjalan');
+
+        $response = $this->actingAs($koordinator, 'koordinator')
+            ->get(route('koordinator.kelompok.index'));
+
+        $response->assertOk();
+        $response->assertSeeTextInOrder(['16.67%', '1/6 selesai']);
     }
 
     public function test_status_selain_selesai_tidak_dihitung(): void

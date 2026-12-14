@@ -41,14 +41,16 @@ class Mahasiswa extends Authenticatable
             ->withTimestamps();
     }
 
+    public function kelompokPeriodeAktifNonaktif(): bool
+    {
+        return $this->kelompok()->periodeAktif()
+            ->whereRaw('LOWER(kelompok.status) = ?', ['nonaktif'])
+            ->exists();
+    }
+
     public function logbookMilestone(): HasMany
     {
         return $this->hasMany(LogbookMilestone::class);
-    }
-
-    public function penilaianIndividu(): HasMany
-    {
-        return $this->hasMany(PenilaianIndividu::class);
     }
 
     public function notifikasi(): MorphMany

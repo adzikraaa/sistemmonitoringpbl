@@ -56,13 +56,10 @@
 
 <body class="sim-body sim-body--mahasiswa">
 
-    {{-- Single source of truth for the mahasiswa breadcrumb semester label.
-         The chosen semester travels in the URL (?semester=N) set by the card CTA
-         on Pilih Semester, so it survives navigation without a backend session. --}}
     @php
-        $selectedSemester = request()->integer('semester') ?: 5;
-        $semesterQuery = ['semester' => $selectedSemester];
-        $mahasiswaSemester = 'PBL - Semester ' . $selectedSemester;
+        $selectedSemester = request()->integer('semester');
+        $semesterQuery = $selectedSemester ? ['semester' => $selectedSemester] : [];
+        $mahasiswaSemester = $periodeAktif?->labelPeriode() ?? 'Tidak ada periode aktif';
     @endphp
 
     {{-- Sidebar Overlay --}}
@@ -238,20 +235,24 @@
                     <polyline points="9 18 15 12 9 6"/>
                 </svg>
 
-                <span class="sim-header__breadcrumb-current">{{ $mahasiswaSemester ?? 'PBL - Semester 5' }}</span>
+                <span class="sim-header__breadcrumb-current">{{ $mahasiswaSemester }}</span>
 
             </div>
 
             {{-- User Information --}}
             <div class="sim-header__user">
-                <a href="{{ route('mahasiswa.notifikasi', $semesterQuery) }}" class="sim-header__notif" style="position: relative;" title="Notifikasi">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-                    @if(!empty($unreadMhsNotifCount) && $unreadMhsNotifCount > 0)
-                        <span aria-label="{{ $unreadMhsNotifCount }} notifikasi belum dibaca" style="position:absolute;top:2px;right:0;min-width:17px;height:17px;padding:0 4px;display:flex;align-items:center;justify-content:center;background:#DC2626;color:#fff;border:2px solid #fff;border-radius:999px;font-size:9px;font-weight:700;line-height:1;box-sizing:border-box;">
-                            {{ $unreadMhsNotifCount > 99 ? '99+' : $unreadMhsNotifCount }}
-                        </span>
-                    @endif
-                </a>
+                <form action="{{ route('mahasiswa.notifikasi.baca-semua', $semesterQuery) }}" method="POST" style="margin:0;">
+                    @csrf
+                    <input type="hidden" name="buka_notifikasi" value="1">
+                    <button type="submit" class="sim-header__notif" style="border:0;padding:0;position: relative;" title="Notifikasi" aria-label="Buka notifikasi">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                        @if(!empty($unreadMhsNotifCount) && $unreadMhsNotifCount > 0)
+                            <span aria-label="{{ $unreadMhsNotifCount }} notifikasi belum dibaca" style="position:absolute;top:2px;right:0;min-width:17px;height:17px;padding:0 4px;display:flex;align-items:center;justify-content:center;background:#DC2626;color:#fff;border:2px solid #fff;border-radius:999px;font-size:9px;font-weight:700;line-height:1;box-sizing:border-box;">
+                                {{ $unreadMhsNotifCount > 99 ? '99+' : $unreadMhsNotifCount }}
+                            </span>
+                        @endif
+                    </button>
+                </form>
                 <div class="sim-header__user-avatar">{{ strtoupper(substr($userName ?? 'MT', 0, 2)) }}</div>
                 <div class="sim-header__user-info">
                     <span class="sim-header__user-name">

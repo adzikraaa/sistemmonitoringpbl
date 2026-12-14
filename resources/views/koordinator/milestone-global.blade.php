@@ -490,7 +490,6 @@
                                         data-tanggal-mulai="{{ $milestone->tanggal_mulai?->format('Y-m-d') ?? '' }}"
                                         data-deadline="{{ $milestone->deadline?->format('Y-m-d') ?? '' }}"
                                         data-urutan="{{ $milestone->urutan }}"
-                                        data-periode-id="{{ $milestone->periode_id }}"
                                         data-update-url="{{ route('koordinator.milestone-global.update', $milestone->id) }}">Edit</button>
                                     <form method="POST" action="{{ route('koordinator.milestone-global.destroy', $milestone) }}"
                                         onsubmit="return confirm({{ Js::from('Hapus milestone '.$milestone->judul.' dari semua mata kuliah?') }})">
@@ -568,17 +567,6 @@
                         </div>
                     </div>
 
-                    <div class="sim-form-group">
-                        <label class="sim-form-label" for="periode_id">Semester</label>
-                        <select id="periode_id" class="sim-form-select" name="periode_id">
-                            @foreach ($periodeOptions as $periode)
-                                <option value="{{ $periode->id }}" {{ old('periode_id', $selectedMilestone?->periode_id ?? optional($periodeAktif)->id ?? $periodeOptions->first()?->id) == $periode->id ? 'selected' : '' }}>
-                                    {{ $periode->nama_periode }} / {{ $periode->tahun_akademik }}
-                                </option>
-                            @endforeach
-                        </select>
-                    </div>
-
                     <div class="sim-semester-box">
                         <h4>{{ $periodeAktif?->nama_periode ?? 'Semester aktif' }}</h4>
                         <p>{{ $periodeAktif ? $periodeAktif->tanggal_mulai->format('d M Y') . ' — ' . $periodeAktif->tanggal_selesai->format('d M Y') : 'Semester belum tersedia' }}</p>
@@ -626,7 +614,6 @@
     document.getElementById('tanggal_mulai').value = '';
     document.getElementById('deadline').value = '';
     document.getElementById('urutan').value = '{{ $milestones->count() + 1 }}';
-    document.getElementById('periode_id').value = '{{ optional($periodeAktif)->id ?? optional($periodeOptions->first())->id ?? '' }}';
 
     submitBtn.disabled = false;
     submitBtn.textContent = 'Simpan perubahan';
@@ -651,7 +638,7 @@
 
         document.querySelectorAll('.sim-edit-btn').forEach(function (button) {
             button.addEventListener('click', function () {
-                const { id, judul, deskripsi, tanggalMulai, deadline, urutan, periodeId, updateUrl } = button.dataset;
+                const { id, judul, deskripsi, tanggalMulai, deadline, urutan, updateUrl } = button.dataset;
                 form.action = updateUrl;
                 methodField.value = 'PUT';
                 formTitle.textContent = 'Edit milestone';
@@ -661,7 +648,6 @@
                 document.getElementById('tanggal_mulai').value = tanggalMulai || '';
                 document.getElementById('deadline').value = deadline || '';
                 document.getElementById('urutan').value = urutan || 1;
-                document.getElementById('periode_id').value = periodeId || '{{ optional($periodeAktif)->id ?? optional($periodeOptions->first())->id ?? '' }}';
 
                 document.querySelectorAll('.sim-list-item').forEach(function (item) {
                     item.classList.toggle('sim-list-item--active', item.dataset.id === id);

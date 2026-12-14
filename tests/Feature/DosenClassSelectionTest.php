@@ -8,6 +8,7 @@ use App\Models\Kelas;
 use App\Models\Kelompok;
 use App\Models\MataKuliah;
 use App\Models\Periode;
+use App\Models\Proposal;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
@@ -28,20 +29,53 @@ class DosenClassSelectionTest extends TestCase
         $this->actingAs($dosen, 'dosen')
             ->get(route('dosen.pilih-semester'))
             ->assertOk()
+            ->assertSee('Koordinator belum mengaktifkan periode PBL.')
+            ->assertDontSee('Minggu 9 / 16')
             ->assertSee('id="dp-logout-form" method="POST" action="'.route('logout').'"', false)
             ->assertSee('type="submit" form="dp-logout-form" class="dp-bottom__back"', false);
 
         $this->actingAs($dosen, 'dosen')
             ->get(route('dosen.laporan-aktivitas'))
-            ->assertOk();
+            ->assertRedirect(route('dosen.pilih-kelas'));
+        $this->get(route('dosen.kelompok', ['class_id' => 1]))
+            ->assertRedirect(route('dosen.pilih-kelas'));
+        $this->get(route('dosen.kelompok.show', 1))
+            ->assertRedirect(route('dosen.pilih-kelas'));
 
         $this->actingAs($dosen, 'dosen')
             ->get(route('dosen.notifikasi'))
             ->assertOk();
     }
 
+    public function test_pilih_semester_menampilkan_minggu_akademik_sesuai_kalender(): void
+    {
+        $this->travelTo(now()->setDate(2026, 12, 13)->setTime(12, 0));
+        Periode::create([
+            'nama_periode' => 'Ganjil',
+            'tahun_akademik' => '2026/2027',
+            'tanggal_mulai' => '2026-09-01',
+            'tanggal_selesai' => '2027-01-31',
+            'is_aktif' => true,
+        ]);
+        $dosen = Dosen::create([
+            'nama' => 'Dosen Kalender',
+            'email' => 'dosen.kalender@example.com',
+            'password' => 'secret123',
+            'nidn' => '000111223',
+            'is_aktif' => true,
+        ]);
+
+        $this->actingAs($dosen, 'dosen')
+            ->get(route('dosen.pilih-semester'))
+            ->assertOk()
+            ->assertSee('Minggu Akademik')
+            ->assertSee('Minggu 15 / 22')
+            ->assertDontSee('Progres PBL');
+    }
+
     public function test_dosen_can_select_a_semester_and_land_on_dashboard(): void
     {
+        $periode = $this->buatPeriodeAktif();
         $dosen = Dosen::create([
             'nama' => 'Dian Hanifudin Subhi',
             'email' => 'dian.dosen@example.com',
@@ -51,10 +85,12 @@ class DosenClassSelectionTest extends TestCase
         ]);
 
         $response = $this->actingAs($dosen, 'dosen')
+            ->withSession(['dosen_active_class_id' => 1])
             ->from(route('dosen.pilih-semester'))
-            ->post(route('dosen.set-semester'), ['semester_id' => 'smt5']);
+            ->post(route('dosen.set-semester'), ['semester_id' => (string) $periode->id]);
 
         $response->assertRedirect(route('dosen.dashboard'));
+        $response->assertSessionMissing('dosen_active_class_id');
 
         $this->followRedirects($response)
             ->assertOk()
@@ -63,6 +99,7 @@ class DosenClassSelectionTest extends TestCase
 
     public function test_dosen_dashboard_is_available_after_semester_selection_without_class_selection(): void
     {
+        $periode = $this->buatPeriodeAktif();
         $dosen = Dosen::create([
             'nama' => 'Dian Hanifudin Subhi',
             'email' => 'dian.dosen@example.com',
@@ -72,21 +109,28 @@ class DosenClassSelectionTest extends TestCase
         ]);
 
         $this->actingAs($dosen, 'dosen')
-            ->withSession(['dosen.semester_id' => 'smt5'])
+            ->withSession(['dosen.semester_id' => (string) $periode->id])
             ->get(route('dosen.dashboard'))
             ->assertOk()
-            ->assertSee('Dashboard');
+            ->assertSee('Dashboard')
+            ->assertSee('aria-disabled="true" aria-describedby="dosen-pilih-kelas-petunjuk"', false)
+            ->assertSee('Pilih kelas untuk membuka Kelompok dan Laporan Aktivitas.');
     }
 
-    public function test_dosen_can_select_a_class_and_store_it_in_session(): void
+    private function buatPeriodeAktif(): Periode
     {
-        $periode = Periode::create([
+        return Periode::create([
             'nama_periode' => 'Semester 5',
             'tahun_akademik' => '2026/2027',
             'tanggal_mulai' => '2026-08-01',
             'tanggal_selesai' => '2026-12-31',
             'is_aktif' => true,
         ]);
+    }
+
+    public function test_dosen_can_select_a_class_and_store_it_in_session(): void
+    {
+        $periode = $this->buatPeriodeAktif();
 
         $dosen = Dosen::create([
             'nama' => 'Dian Hanifudin Subhi',
@@ -131,15 +175,52 @@ class DosenClassSelectionTest extends TestCase
             'tanggal_dibuat' => now()->toDateString(),
         ]);
 
+        $kelompokLain = Kelompok::create([
+            'nama_kelompok' => 'Kelompok Kelas Lain',
+            'kelas_id' => $kelasA->id,
+            'periode_id' => $periode->id,
+            'tanggal_dibuat' => now()->toDateString(),
+        ]);
+        $proposalLain = Proposal::create([
+            'kelompok_id' => $kelompokLain->id,
+            'judul' => 'Proposal Kelas Lain',
+            'deskripsi' => 'Proposal dari kelas yang tidak dipilih.',
+            'latar_belakang' => 'Latar belakang pengujian.',
+            'tujuan' => 'Menguji pemisahan laporan berdasarkan kelas.',
+            'metode' => 'Pengujian akses melalui halaman dosen.',
+            'status' => 'diajukan',
+            'tanggal_pengajuan' => now()->toDateString(),
+        ]);
+
+        $this->actingAs($dosen, 'dosen')
+            ->withSession(['dosen_active_class_id' => $kelasA->id])
+            ->get(route('dosen.laporan-aktivitas'))
+            ->assertRedirect(route('dosen.pilih-kelas'))
+            ->assertSessionMissing('dosen_active_class_id');
+
+        $this->from(route('dosen.pilih-kelas'))
+            ->post(route('dosen.pilih-kelas.select'), ['class_id' => $kelasA->id])
+            ->assertRedirect(route('dosen.pilih-kelas'))
+            ->assertSessionMissing('dosen_active_class_id');
+
         $response = $this->actingAs($dosen, 'dosen')
             ->post(route('dosen.pilih-kelas.select'), ['class_id' => $kelasB->id]);
 
+        $response->assertRedirect(route('dosen.laporan-aktivitas'));
         $response->assertSessionHas('dosen_active_class_id', $kelasB->id);
         $this->assertEquals($kelasB->id, session('dosen_active_class_id'));
 
         $this->actingAs($dosen, 'dosen')
-            ->get(route('dosen.kelompok', ['class_id' => $kelasB->id]))
+            ->get(route('dosen.kelompok', ['class_id' => $kelasA->id]))
             ->assertOk()
-            ->assertSee('SIB 3B');
+            ->assertSee('Kelompok 01')
+            ->assertDontSee('Kelompok Kelas Lain');
+
+        $this->get(route('dosen.laporan-aktivitas'))
+            ->assertOk()
+            ->assertDontSee('Pilih kelas untuk membuka Kelompok dan Laporan Aktivitas.')
+            ->assertDontSee('Proposal Kelas Lain');
+        $this->get(route('dosen.laporan-aktivitas.proposal', $proposalLain->id))->assertNotFound();
+        $this->get(route('dosen.kelompok.show', $kelompokLain->id))->assertNotFound();
     }
 }

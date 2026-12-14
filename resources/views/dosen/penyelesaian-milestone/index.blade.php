@@ -158,7 +158,13 @@
                                         </div>
 
                                         @if ($pengumpulan->file_path)
-                                            <div class="shrink-0 flex items-center gap-2">
+                                            <div class="flex flex-wrap items-center gap-2">
+                                                @if(strtolower(pathinfo($pengumpulan->file_name ?: $pengumpulan->file_path, PATHINFO_EXTENSION)) === 'pdf')
+                                                    <a href="{{ route('dosen.penyelesaian-milestone.download', [$kelompok, $milestone, $mataKuliah, 'preview' => 1]) }}"
+                                                       target="_blank" rel="noopener" class="inline-flex items-center px-3 py-1.5 border border-[#CFC7BC] rounded-lg text-xs font-medium">
+                                                        Lihat Dokumen
+                                                    </a>
+                                                @endif
                                                 <a href="{{ route('dosen.laporan-aktivitas.milestone', [$kelompok, $milestone]) }}"
                                                    class="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#FAF7F3] hover:bg-[#F0EBE1] border border-[#CFC7BC] text-[#2E6B42] rounded-lg font-semibold text-xs transition-colors shadow-2xs"
                                                    title="Buka halaman review milestone terpadu">

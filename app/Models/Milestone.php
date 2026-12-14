@@ -49,11 +49,6 @@ class Milestone extends Model
         return $this->belongsTo(Periode::class);
     }
 
-    public function deliverable(): HasMany
-    {
-        return $this->hasMany(Deliverable::class);
-    }
-
     public function mataKuliah(): BelongsToMany
     {
         return $this->belongsToMany(
@@ -69,23 +64,8 @@ class Milestone extends Model
         return $this->hasMany(LogbookMilestone::class);
     }
 
-    public function milestoneKelompok(): HasMany
-    {
-        return $this->hasMany(MilestoneKelompok::class);
-    }
-
     public function penyelesaianMilestone(): HasMany
     {
         return $this->hasMany(PenyelesaianMilestone::class);
-    }
-
-    public function penilaianKelompok(): HasMany
-    {
-        return $this->hasMany(PenilaianKelompok::class);
-    }
-
-    public function penilaianIndividu(): HasMany
-    {
-        return $this->hasMany(PenilaianIndividu::class);
     }
 }

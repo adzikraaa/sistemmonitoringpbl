@@ -34,7 +34,7 @@
         <p class="sim-page-header__desc">Satu dokumen yang menyatukan alasan, arah, dan cara kerja kelompok.</p>
     </div>
     <div class="sim-page-header__right">
-        @if(!empty($proposalData['id']))
+        @if(!empty($proposalData['id']) && $statusLower !== 'disetujui')
             <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
                 <button type="button" class="sim-btn-secondary" onclick="openEditProposalModal()" style="display: inline-flex; align-items: center; gap: 6px; border: 1px solid #CFC7BC; background: #fff; padding: 10px 18px; border-radius: 20px; font-weight: 600; cursor: pointer; color: #2D2621;">
                     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path></svg>
@@ -49,7 +49,7 @@
                     </button>
                 </form>
             </div>
-        @else
+        @elseif(empty($proposalData['id']))
             <button id="btn-ajukan-proposal" type="button" class="sim-btn-primary" onclick="openProposalModal()">
                 <span class="sim-btn-primary__plus">+</span>
                 Ajukan proposal
@@ -84,19 +84,10 @@
             <h2 class="sim-proposal-card__title">{{ $proposalData['judul'] ?? 'Pengembangan Sistem Monitoring PBL' }}</h2>
             <p class="sim-proposal-card__desc">{{ $proposalData['deskripsi'] ?? 'Platform web untuk membantu mahasiswa, dosen, dan koordinator memantau progres Project Based Learning secara terstruktur.' }}</p>
 
-            {{-- Three-column detail --}}
-            <div class="sim-proposal-detail">
-                <div class="sim-proposal-detail__col">
-                    <p class="sim-proposal-detail__label">LATAR BELAKANG</p>
-                    <p class="sim-proposal-detail__text">{{ $proposalData['latar_belakang'] ?? 'Proses monitoring saat ini masih tersebar di berbagai kanal sehingga histori dan progres sulit dipantau secara utuh.' }}</p>
-                </div>
+            <div class="sim-proposal-detail" style="grid-template-columns: minmax(0, 1fr);">
                 <div class="sim-proposal-detail__col">
                     <p class="sim-proposal-detail__label">TUJUAN</p>
                     <p class="sim-proposal-detail__text">{{ $proposalData['tujuan'] ?? 'Membangun satu sistem terpusat untuk proposal, logbook, milestone, dan monitoring progres project.' }}</p>
-                </div>
-                <div class="sim-proposal-detail__col">
-                    <p class="sim-proposal-detail__label">METODE</p>
-                    <p class="sim-proposal-detail__text">{{ $proposalData['metode'] ?? 'Agile dengan iterasi sprint dua mingguan dan validasi bersama dosen pembimbing.' }}</p>
                 </div>
             </div>
 

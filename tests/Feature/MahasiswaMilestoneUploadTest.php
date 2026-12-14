@@ -94,7 +94,7 @@ class MahasiswaMilestoneUploadTest extends TestCase
         $this->assertSame('laporan.pdf', $submission->file_name);
         Storage::disk('local')->assertExists($submission->file_path);
 
-        $this->assertDatabaseCount('milestone_kelompok', 0);
+        $this->assertDatabaseEmpty('penyelesaian_milestone');
     }
 
     public function test_upload_milestone_mengirim_notifikasi_ke_dosen_terkait_saja(): void
@@ -504,7 +504,7 @@ class MahasiswaMilestoneUploadTest extends TestCase
             $this->actingAs($this->mahasiswa, 'mahasiswa')
                 ->post(route('mahasiswa.milestone.upload', $slug), [
                     'milestone_id' => $this->milestone->id,
-                    'catatan' => 'Catatan ' . $slug,
+                    'catatan' => 'Catatan '.$slug,
                     'berkas' => UploadedFile::fake()->create($fileName, 100, 'application/pdf'),
                 ]);
         }
@@ -663,7 +663,7 @@ class MahasiswaMilestoneUploadTest extends TestCase
             'updated_at' => now(),
         ]);
 
-        $eventName = 'eloquent.updating: ' . PengumpulanMilestone::class;
+        $eventName = 'eloquent.updating: '.PengumpulanMilestone::class;
 
         Event::listen($eventName, function () {
             throw new UniqueConstraintViolationException(
@@ -705,7 +705,7 @@ class MahasiswaMilestoneUploadTest extends TestCase
         Storage::fake('local');
         $this->withoutExceptionHandling();
 
-        $eventName = 'eloquent.creating: ' . PengumpulanMilestone::class;
+        $eventName = 'eloquent.creating: '.PengumpulanMilestone::class;
         $thrown = null;
 
         Event::listen($eventName, function () {
@@ -840,10 +840,10 @@ class MahasiswaMilestoneUploadTest extends TestCase
     private function buatKelompok(string $nama, Kelas $kelas): Kelompok
     {
         $dosen = Dosen::create([
-            'nama' => 'Dosen ' . $nama,
-            'email' => strtolower(str_replace(' ', '.', $nama)) . '.' . uniqid() . '@test.com',
+            'nama' => 'Dosen '.$nama,
+            'email' => strtolower(str_replace(' ', '.', $nama)).'.'.uniqid().'@test.com',
             'password' => 'password123',
-            'nidn' => '7' . substr(uniqid(), -8),
+            'nidn' => '7'.substr(uniqid(), -8),
             'is_aktif' => true,
         ]);
 
@@ -869,7 +869,7 @@ class MahasiswaMilestoneUploadTest extends TestCase
         return Milestone::create([
             'periode_id' => $periode->id,
             'kode' => $kode,
-            'judul' => 'Milestone ' . $urutan,
+            'judul' => 'Milestone '.$urutan,
             'urutan' => $urutan,
         ]);
     }

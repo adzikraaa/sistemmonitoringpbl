@@ -97,7 +97,14 @@ class KoordinatorKelompokAnggotaTest extends TestCase
             'password' => 'password123',
             'nidn' => '000111229',
         ]);
-        $kelas = Kelas::create(['nama_kelas' => 'SIB 3F', 'is_aktif' => true]);
+        $periode = Periode::create([
+            'nama_periode' => 'Ganjil',
+            'tahun_akademik' => '2026/2027',
+            'tanggal_mulai' => '2026-09-01',
+            'tanggal_selesai' => '2027-01-31',
+            'is_aktif' => true,
+        ]);
+        $kelas = Kelas::create(['nama_kelas' => 'SIB 3F', 'periode_id' => $periode->id, 'is_aktif' => true]);
         Mahasiswa::create([
             'nama' => 'Mahasiswa Dapat Dicari',
             'email' => 'mahasiswa.search@test.com',
@@ -146,16 +153,49 @@ class KoordinatorKelompokAnggotaTest extends TestCase
             'tanggal_dibuat' => now()->toDateString(),
             'status' => 'Aktif',
         ]);
+        $mahasiswa = Mahasiswa::create([
+            'nama' => 'Mahasiswa Kelompok Status',
+            'nim' => '9900000001',
+            'email' => '9900000001@demo.sim-pbl.test',
+            'password' => 'password123',
+            'kelas_id' => $kelas->id,
+        ]);
+        $kelompok->mahasiswa()->attach($mahasiswa->id, ['is_ketua' => true]);
 
         $response = $this->actingAs($koordinator, 'koordinator')->patch(route('koordinator.kelompok.update-status', $kelompok->id), [
-            'status' => 'Ditangguhkan',
+            'status' => 'Nonaktif',
         ]);
 
         $response->assertRedirect(route('koordinator.kelompok.index'));
         $this->assertDatabaseHas('kelompok', [
             'id' => $kelompok->id,
-            'status' => 'Ditangguhkan',
+            'status' => 'Nonaktif',
         ]);
+
+        $invalidResponse = $this->actingAs($koordinator, 'koordinator')
+            ->from(route('koordinator.kelompok.index'))
+            ->patch(route('koordinator.kelompok.update-status', $kelompok->id), [
+                'status' => 'Ditangguhkan',
+            ]);
+
+        $invalidResponse->assertRedirect(route('koordinator.kelompok.index'));
+        $invalidResponse->assertSessionHasErrors('status');
+
+        $this->actingAs($mahasiswa, 'mahasiswa')->get(route('mahasiswa.dashboard'))
+            ->assertRedirect(route('login'))
+            ->assertSessionHasErrors(['kelompok' => 'Kelompok Anda telah dinonaktifkan oleh koordinator.']);
+        $this->assertGuest('mahasiswa');
+
+        $this->app->instance('env', 'local');
+        $this->withSession(['_token' => 'csrf-kelompok-status'])
+            ->post(route('login'), [
+                '_token' => 'csrf-kelompok-status',
+                'identifier' => 'mhs1',
+                'password' => 'password123',
+            ])
+            ->assertRedirect(route('login'))
+            ->assertSessionHasErrors('kelompok');
+        $this->assertGuest('mahasiswa');
     }
 
     public function test_coordinator_can_delete_kelompok(): void

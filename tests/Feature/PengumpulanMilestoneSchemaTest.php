@@ -91,6 +91,13 @@ class PengumpulanMilestoneSchemaTest extends TestCase
         );
     }
 
+    public function test_skema_tidak_memiliki_tabel_pbl_lama(): void
+    {
+        foreach (['deliverable', 'pengumpulan_deliverable', 'penilaian_individu', 'penilaian_kelompok', 'milestone_kelompok'] as $tabel) {
+            $this->assertFalse(Schema::hasTable($tabel), "Tabel {$tabel} masih ada.");
+        }
+    }
+
     public function test_foreign_key_mata_kuliah_mengarah_ke_slug(): void
     {
         $foreignKey = collect(Schema::getForeignKeys('pengumpulan_milestone'))

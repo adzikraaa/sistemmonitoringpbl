@@ -9,6 +9,9 @@ use App\Models\Kelompok;
 use App\Models\Mahasiswa;
 use App\Models\Periode;
 use App\Models\RiwayatPenugasanDosen;
+use App\Services\ProgressService;
+use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -16,14 +19,14 @@ use Illuminate\Validation\ValidationException;
 
 class KelompokController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request, ProgressService $progressService): View
     {
-        $query = Kelompok::with([
-            'dosen',
+        $query = $this->kelompokAktifUntukKoordinator($request)->with([
             'kelas.periode',
+            'kelas.dosenPengampu.dosen',
+            'kelas.dosenPengampu.mataKuliah',
             'anggotaKelompok.mahasiswa',
             'periode',
-            'milestoneKelompok',
         ]);
 
         if ($request->filled('kelas_id')) {
@@ -43,9 +46,8 @@ class KelompokController extends Controller
                         $m->where('nama', 'like', "%{$search}%")
                             ->orWhere('nim', 'like', "%{$search}%");
                     })
-                    ->orWhereHas('dosen', function ($d) use ($search) {
-                        $d->where('nama', 'like', "%{$search}%");
-                    });
+                    ->orWhereRelation('kelas.dosenPengampu.dosen', 'nama', 'like', "%{$search}%")
+                    ->orWhereRelation('kelas.dosenPengampu.mataKuliah', 'nama_matkul', 'like', "%{$search}%");
             });
         }
 
@@ -54,13 +56,29 @@ class KelompokController extends Controller
             ->paginate(10)
             ->withQueryString();
 
-        $kelasList = Kelas::with('periode')->orderBy('nama_kelas')->get();
-        $tahunAkademikList = Periode::query()->distinct()->orderByDesc('tahun_akademik')->pluck('tahun_akademik');
+        $progressByKelompok = $progressService->untukDaftar($kelompokList->items());
+
+        $kelasList = Kelas::with('periode')->whereRelation('periode', 'is_aktif', true)
+            ->when($request->user('koordinator')->adalahAkunDemo(), fn (Builder $query) => $query->where('nama_kelas', Kelas::NAMA_DEMO_PBL))
+            ->orderBy('nama_kelas')->get();
+        $tahunAkademikList = Periode::where('is_aktif', true)->distinct()->pluck('tahun_akademik');
+        $kelompokMahasiswaOptions = Mahasiswa::where('is_aktif', true)->with('kelas')
+            ->when($request->user('koordinator')->adalahAkunDemo(), fn (Builder $query) => $query->whereIn('kelas_id', $kelasList->pluck('id')))
+            ->orderBy('nama')->get()
+            ->map(fn (Mahasiswa $mahasiswa): array => [
+                'id' => $mahasiswa->id,
+                'nama' => $mahasiswa->nama,
+                'nim' => $mahasiswa->nim,
+                'kelas' => $mahasiswa->kelas?->nama_kelas ?? 'Tanpa Kelas',
+                'label' => $mahasiswa->nama.' — '.$mahasiswa->nim.' ('.($mahasiswa->kelas?->nama_kelas ?? 'Tanpa Kelas').')',
+            ]);
 
         return view('koordinator.kelompok', compact(
             'kelompokList',
+            'progressByKelompok',
             'kelasList',
-            'tahunAkademikList'
+            'tahunAkademikList',
+            'kelompokMahasiswaOptions'
         ));
     }
 
@@ -76,6 +94,7 @@ class KelompokController extends Controller
         ]);
 
         $kelas = $this->kelasUntukTahunAkademik($request);
+        $this->pastikanAnggotaDemoDariKelas($request, $kelas, $request->input('mahasiswa_ids') ?? []);
         $dosenId = $this->dosenPengampuKelompok($kelas);
 
         DB::transaction(function () use ($request, $kelas, $dosenId) {
@@ -134,10 +153,11 @@ class KelompokController extends Controller
         ]);
 
         $kelas = $this->kelasUntukTahunAkademik($request);
+        $this->pastikanAnggotaDemoDariKelas($request, $kelas, $request->input('mahasiswa_ids') ?? []);
 
         DB::transaction(function () use ($request, $id, $kelas) {
             // Mengunci baris kelompok selama proses perubahan.
-            $kelompok = Kelompok::lockForUpdate()->findOrFail($id);
+            $kelompok = $this->kelompokAktifUntukKoordinator($request)->lockForUpdate()->findOrFail($id);
 
             $dosenSebelumnyaId = $kelompok->dosen_id !== null
                 ? (int) $kelompok->dosen_id
@@ -207,6 +227,18 @@ class KelompokController extends Controller
     {
         $kelas = Kelas::with('periode')->findOrFail($request->input('kelas_id'));
 
+        if ($request->user('koordinator')->adalahAkunDemo() && $kelas->nama_kelas !== Kelas::NAMA_DEMO_PBL) {
+            throw ValidationException::withMessages([
+                'kelas_id' => 'Pilih kelas SIB Demo PBL.',
+            ]);
+        }
+
+        if (! $kelas->periode?->is_aktif) {
+            throw ValidationException::withMessages([
+                'kelas_id' => 'Pilih kelas dari periode aktif.',
+            ]);
+        }
+
         if ($kelas->periode?->tahun_akademik !== $request->input('tahun_akademik')) {
             throw ValidationException::withMessages([
                 'kelas_id' => 'Pilih kelas yang terdaftar pada tahun akademik tersebut.',
@@ -214,6 +246,24 @@ class KelompokController extends Controller
         }
 
         return $kelas;
+    }
+
+    private function kelompokAktifUntukKoordinator(Request $request): Builder
+    {
+        return Kelompok::periodeAktif()->when(
+            $request->user('koordinator')->adalahAkunDemo(),
+            fn (Builder $query) => $query->whereRelation('kelas', 'nama_kelas', Kelas::NAMA_DEMO_PBL)
+        );
+    }
+
+    private function pastikanAnggotaDemoDariKelas(Request $request, Kelas $kelas, array $mahasiswaIds): void
+    {
+        if ($request->user('koordinator')->adalahAkunDemo() && $mahasiswaIds !== []
+            && Mahasiswa::where('kelas_id', $kelas->id)->whereIn('id', $mahasiswaIds)->count() !== count(array_unique($mahasiswaIds))) {
+            throw ValidationException::withMessages([
+                'mahasiswa_id' => 'Pilih mahasiswa dari kelas SIB Demo PBL.',
+            ]);
+        }
     }
 
     private function dosenPengampuKelompok(Kelas $kelas, ?int $dosenSaatIni = null): ?int
@@ -230,14 +280,13 @@ class KelompokController extends Controller
         return $dosenIds->contains($dosenSaatIni) ? $dosenSaatIni : null;
     }
 
-    public function show($id)
+    public function show(Request $request, $id)
     {
-        $kelompok = Kelompok::with([
-            'dosen',
-            'kelas',
+        $kelompok = $this->kelompokAktifUntukKoordinator($request)->with([
+            'kelas.dosenPengampu.dosen',
+            'kelas.dosenPengampu.mataKuliah',
             'periode',
             'anggotaKelompok.mahasiswa',
-            'milestoneKelompok',
         ])->findOrFail($id);
 
         $mahasiswaList = Mahasiswa::query()
@@ -267,7 +316,10 @@ class KelompokController extends Controller
             'role_label' => 'nullable|string|max:50',
         ]);
 
-        $kelompok = Kelompok::with('anggotaKelompok')->findOrFail($id);
+        $kelompok = $this->kelompokAktifUntukKoordinator($request)->with('anggotaKelompok')->findOrFail($id);
+        if ($request->user('koordinator')->adalahAkunDemo()) {
+            $this->pastikanAnggotaDemoDariKelas($request, $kelompok->kelas, [$request->mahasiswa_id]);
+        }
 
         $mahasiswaSudahTerdaftar = AnggotaKelompok::query()
             ->where('mahasiswa_id', $request->mahasiswa_id)
@@ -304,10 +356,10 @@ class KelompokController extends Controller
     public function updateStatus(Request $request, $id)
     {
         $request->validate([
-            'status' => 'required|string|in:Aktif,Draft,Ditangguhkan',
+            'status' => 'required|string|in:Aktif,Nonaktif',
         ]);
 
-        $kelompok = Kelompok::findOrFail($id);
+        $kelompok = $this->kelompokAktifUntukKoordinator($request)->findOrFail($id);
 
         $kelompok->update([
             'status' => $request->status,
@@ -315,19 +367,19 @@ class KelompokController extends Controller
 
         return redirect()
             ->route('koordinator.kelompok.index')
-            ->with('success', 'Status kelompok berhasil diperbarui.');
+            ->with('success', $request->status === 'Nonaktif'
+                ? 'Kelompok '.$kelompok->nama_kelompok.' dinonaktifkan. Anggota tidak dapat mengakses ruang mahasiswa.'
+                : 'Status kelompok berhasil diperbarui.');
     }
 
-    public function destroy($id)
+    public function destroy(Request $request, $id)
     {
-        $kelompok = Kelompok::with([
+        $kelompok = $this->kelompokAktifUntukKoordinator($request)->with([
             'anggotaKelompok',
-            'milestoneKelompok',
             'proposal',
         ])->findOrFail($id);
 
         $kelompok->anggotaKelompok()->delete();
-        $kelompok->milestoneKelompok()->delete();
         $kelompok->proposal()->delete();
 
         $namaKelompok = $kelompok->nama_kelompok;

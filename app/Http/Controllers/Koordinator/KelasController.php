@@ -19,10 +19,10 @@ class KelasController extends Controller
         $query = Kelas::with([
             'mahasiswa',
             'periode',
-            'kelompok.dosen',
+            'kelompok' => fn ($query) => $query->where('periode_id', $periodeAktif?->id)->with('dosen'),
             'dosenPengampu.dosen',
             'dosenPengampu.mataKuliah',
-        ]);
+        ])->whereRelation('periode', 'is_aktif', true);
 
         // Filter pencarian nama kelas, prodi, atau dosen koordinator
         if ($request->filled('search')) {
@@ -94,8 +94,8 @@ class KelasController extends Controller
             'is_aktif' => $request->boolean('is_aktif', true),
         ]);
 
-        return redirect()->route('koordinator.penugasan-dosen.index', ['kelas_id' => $kelas->id])
-            ->with('success', "Kelas {$request->nama_kelas} berhasil ditambahkan. Atur dosen pengampu untuk setiap mata kuliah.");
+        return redirect()->route('koordinator.master-data.kelas', ['selected_id' => $kelas->id])
+            ->with('success', "Kelas {$request->nama_kelas} berhasil ditambahkan.");
     }
 
     /**
@@ -106,13 +106,11 @@ class KelasController extends Controller
         $request->validate([
             'nama_kelas' => 'required|string|max:50',
             'prodi' => 'required|string|max:100',
-            'periode_id' => 'required|exists:periode,id',
         ]);
 
         $kelas->update([
             'nama_kelas' => $request->nama_kelas,
             'prodi' => $request->prodi,
-            'periode_id' => $request->periode_id,
         ]);
 
         return redirect()->route('koordinator.master-data.kelas', ['selected_id' => $kelas->id])

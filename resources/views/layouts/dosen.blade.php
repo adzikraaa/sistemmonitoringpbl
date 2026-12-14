@@ -60,6 +60,9 @@
     </div>
 
     {{-- Sidebar --}}
+    @php
+        $kelasSudahDipilih = session()->has('dosen_active_class_id');
+    @endphp
     <aside id="sidebar" class="sim-sidebar">
 
         <div class="sim-sidebar__logo">
@@ -104,9 +107,9 @@
 
                 {{-- Kelompok --}}
                 <li>
-                    <a href="{{ route('dosen.kelompok') }}"
-                       class="sim-sidebar__menu-item {{ request()->routeIs('dosen.kelompok*') ? 'sim-sidebar__menu-item--active' : '' }}"
-                       onclick="closeSidebar()">
+                    <a @if($kelasSudahDipilih) href="{{ route('dosen.kelompok') }}" onclick="closeSidebar()"
+                       @else role="link" aria-disabled="true" aria-describedby="dosen-pilih-kelas-petunjuk" @endif
+                       class="sim-sidebar__menu-item {{ ! $kelasSudahDipilih ? 'opacity-50 cursor-not-allowed' : (request()->routeIs('dosen.kelompok*') ? 'sim-sidebar__menu-item--active' : '') }}">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
                             <circle cx="9" cy="7" r="4"/>
@@ -120,9 +123,9 @@
 
                 {{-- Laporan Aktivitas --}}
                 <li>
-                    <a href="{{ route('dosen.laporan-aktivitas') }}"
-                       class="sim-sidebar__menu-item {{ request()->routeIs('dosen.laporan-aktivitas') ? 'sim-sidebar__menu-item--active' : '' }}"
-                       onclick="closeSidebar()">
+                    <a @if($kelasSudahDipilih) href="{{ route('dosen.laporan-aktivitas') }}" onclick="closeSidebar()"
+                       @else role="link" aria-disabled="true" aria-describedby="dosen-pilih-kelas-petunjuk" @endif
+                       class="sim-sidebar__menu-item {{ ! $kelasSudahDipilih ? 'opacity-50 cursor-not-allowed' : (request()->routeIs('dosen.laporan-aktivitas*') ? 'sim-sidebar__menu-item--active' : '') }}">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                             <line x1="18" y1="20" x2="18" y2="10"/>
                             <line x1="12" y1="20" x2="12" y2="4"/>
@@ -133,6 +136,9 @@
                 </li>
 
             </ul>
+            @unless($kelasSudahDipilih)
+                <p id="dosen-pilih-kelas-petunjuk" class="sim-sidebar__nav-label">Pilih kelas untuk membuka Kelompok dan Laporan Aktivitas.</p>
+            @endunless
         </nav>
 
         {{-- Sidebar Footer --}}
@@ -198,17 +204,21 @@
                     $unreadDosenNotif = auth('dosen')->user()?->notifikasi()->whereNull('dibaca_pada')->count() ?? 0;
                 @endphp
 
-                <a href="{{ route('dosen.notifikasi') }}" class="sim-header__notif" aria-label="Lihat notifikasi" title="Lihat notifikasi" style="position: relative;">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
-                        <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
-                    </svg>
-                    @if($unreadDosenNotif > 0)
-                        <span aria-label="{{ $unreadDosenNotif }} notifikasi belum dibaca" style="position:absolute;top:2px;right:0;min-width:17px;height:17px;padding:0 4px;display:flex;align-items:center;justify-content:center;background:#DC2626;color:#fff;border:2px solid #fff;border-radius:999px;font-size:9px;font-weight:700;line-height:1;box-sizing:border-box;">
-                            {{ $unreadDosenNotif > 99 ? '99+' : $unreadDosenNotif }}
-                        </span>
-                    @endif
-                </a>
+                <form action="{{ route('dosen.notifikasi.baca-semua') }}" method="POST" style="margin:0;">
+                    @csrf
+                    <input type="hidden" name="buka_notifikasi" value="1">
+                    <button type="submit" class="sim-header__notif" aria-label="Lihat notifikasi" title="Lihat notifikasi" style="border:0;padding:0;position: relative;">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+                            <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+                        </svg>
+                        @if($unreadDosenNotif > 0)
+                            <span aria-label="{{ $unreadDosenNotif }} notifikasi belum dibaca" style="position:absolute;top:2px;right:0;min-width:17px;height:17px;padding:0 4px;display:flex;align-items:center;justify-content:center;background:#DC2626;color:#fff;border:2px solid #fff;border-radius:999px;font-size:9px;font-weight:700;line-height:1;box-sizing:border-box;">
+                                {{ $unreadDosenNotif > 99 ? '99+' : $unreadDosenNotif }}
+                            </span>
+                        @endif
+                    </button>
+                </form>
 
                 <div class="sim-header__user-avatar">
                     {{ strtoupper(substr($userName ?? auth('dosen')->user()?->nama ?? 'DS', 0, 2)) }}

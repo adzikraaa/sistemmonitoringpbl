@@ -427,36 +427,20 @@
                 Notifikasi
             </h2>
         </div>
-        <a href="{{ route('mahasiswa.proposal') }}" class="db-notif-item">
-            <div class="db-notif-icon" style="background:#FFF9E6;">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#B8934A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-            </div>
-            <div class="db-notif-body">
-                <p class="db-notif-title">Proposal disetujui</p>
-                <p class="db-notif-time">2 hari yang lalu</p>
-            </div>
-            <div class="db-notif-chevron"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg></div>
-        </a>
-        <a href="{{ route('mahasiswa.proposal') }}" class="db-notif-item">
-            <div class="db-notif-icon" style="background:#FEF3EC;">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#8A3E14" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
-            </div>
-            <div class="db-notif-body">
-                <p class="db-notif-title">Revisi proposal diperlukan</p>
-                <p class="db-notif-time">3 hari yang lalu</p>
-            </div>
-            <div class="db-notif-chevron"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg></div>
-        </a>
-        <a href="{{ route('mahasiswa.kelompok') }}" class="db-notif-item">
-            <div class="db-notif-icon" style="background:#EBF4EC;">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#4A7C59" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-            </div>
-            <div class="db-notif-body">
-                <p class="db-notif-title">Jadwal bimbingan diperbarui</p>
-                <p class="db-notif-time">4 hari yang lalu</p>
-            </div>
-            <div class="db-notif-chevron"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg></div>
-        </a>
+        @forelse($notifikasiTerbaru as $notifikasi)
+            <a href="{{ $notifikasi->tautan ?: route('mahasiswa.notifikasi') }}" class="db-notif-item">
+                <div class="db-notif-icon" style="background:#FFF9E6;">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#B8934A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                </div>
+                <div class="db-notif-body">
+                    <p class="db-notif-title">{{ $notifikasi->judul }}</p>
+                    <p class="db-notif-time">{{ $notifikasi->created_at?->diffForHumans() }}</p>
+                </div>
+                <div class="db-notif-chevron"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg></div>
+            </a>
+        @empty
+            <p class="db-notif-item db-notif-time">Belum ada notifikasi.</p>
+        @endforelse
     </div>
 </div>
 

@@ -95,6 +95,7 @@ class DosenProposalReviewTest extends TestCase
         $setup = $this->createSetup();
 
         $response = $this->actingAs($setup['dosen'], 'dosen')
+            ->withSession(['dosen_active_class_id' => $setup['kelompok']->kelas_id])
             ->get(route('dosen.laporan-aktivitas.proposal', $setup['proposal']->id));
 
         $response->assertOk()
@@ -114,6 +115,7 @@ class DosenProposalReviewTest extends TestCase
         $setup = $this->createSetup();
 
         $response = $this->actingAs($setup['dosen'], 'dosen')
+            ->withSession(['dosen_active_class_id' => $setup['kelompok']->kelas_id])
             ->post(route('dosen.laporan-aktivitas.proposal.review', $setup['proposal']->id), [
                 'action' => 'setujui',
                 'catatan_revisi' => 'Proposal sangat lengkap dan siap dilanjutkan ke tahap milestone berikutnya.',
@@ -142,6 +144,7 @@ class DosenProposalReviewTest extends TestCase
         $setup = $this->createSetup();
 
         $response = $this->actingAs($setup['dosen'], 'dosen')
+            ->withSession(['dosen_active_class_id' => $setup['kelompok']->kelas_id])
             ->post(route('dosen.laporan-aktivitas.proposal.review', $setup['proposal']->id), [
                 'action' => 'revisi',
                 'catatan_revisi' => 'Harap lengkapi arsitektur sistem dan detail diagram alur kerja.',
@@ -170,6 +173,7 @@ class DosenProposalReviewTest extends TestCase
         $setup = $this->createSetup();
 
         $response = $this->actingAs($setup['dosen'], 'dosen')
+            ->withSession(['dosen_active_class_id' => $setup['kelompok']->kelas_id])
             ->post(route('dosen.laporan-aktivitas.proposal.review', $setup['proposal']->id), [
                 'action' => 'revisi',
                 'catatan_revisi' => '',
@@ -186,6 +190,7 @@ class DosenProposalReviewTest extends TestCase
         $setup = $this->createSetup();
 
         $response = $this->actingAs($setup['dosen'], 'dosen')
+            ->withSession(['dosen_active_class_id' => $setup['kelompok']->kelas_id])
             ->get(route('dosen.laporan-aktivitas', ['jenis' => 'proposal']));
 
         $response->assertOk()
@@ -198,6 +203,7 @@ class DosenProposalReviewTest extends TestCase
         $setup = $this->createSetup();
 
         $response = $this->actingAs($setup['dosen'], 'dosen')
+            ->withSession(['dosen_active_class_id' => $setup['kelompok']->kelas_id])
             ->get(route('dosen.laporan-aktivitas.proposal.download', $setup['proposal']->id));
 
         $response->assertOk();
@@ -209,15 +215,21 @@ class DosenProposalReviewTest extends TestCase
         $setup = $this->createSetup();
 
         $localPath = 'proposals/local-test.pdf';
-        Storage::disk('local')->put($localPath, 'isi proposal privat');
+        Storage::disk('local')->put($localPath, "%PDF-1.4\nisi proposal privat");
 
         $setup['proposal']->update(['file_proposal' => $localPath]);
 
         $response = $this->actingAs($setup['dosen'], 'dosen')
+            ->withSession(['dosen_active_class_id' => $setup['kelompok']->kelas_id])
             ->get(route('dosen.laporan-aktivitas.proposal.download', $setup['proposal']->id));
 
         $response->assertOk();
         $response->assertDownload();
+
+        $this->get(route('dosen.laporan-aktivitas.proposal.download', [$setup['proposal']->id, 'preview' => 1]))
+            ->assertOk()->assertHeader('Content-Type', 'application/pdf')
+            ->assertHeader('X-Content-Type-Options', 'nosniff')
+            ->assertHeader('Content-Disposition', 'inline; filename=local-test.pdf');
     }
 
     public function test_dosen_cannot_download_missing_proposal_file(): void
@@ -226,6 +238,7 @@ class DosenProposalReviewTest extends TestCase
         $setup['proposal']->update(['file_proposal' => null]);
 
         $response = $this->actingAs($setup['dosen'], 'dosen')
+            ->withSession(['dosen_active_class_id' => $setup['kelompok']->kelas_id])
             ->get(route('dosen.laporan-aktivitas.proposal.download', $setup['proposal']->id));
 
         $response->assertNotFound();

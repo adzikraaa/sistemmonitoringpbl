@@ -56,10 +56,15 @@ class CoordinatorMilestoneGlobalTest extends TestCase
         $response->assertStatus(200);
         $response->assertSee('Milestone Global');
         $response->assertSee('Tambah Milestone');
+        $response->assertDontSee('name="periode_id"', false);
     }
 
     public function test_koordinator_can_create_milestone_global(): void
     {
+        $periodeLain = Periode::create([
+            'nama_periode' => 'Genap', 'tahun_akademik' => '2026/2027',
+            'tanggal_mulai' => '2027-02-01', 'tanggal_selesai' => '2027-07-31', 'is_aktif' => false,
+        ]);
         $response = $this->actingAs($this->koordinator, 'koordinator')
             ->post(route('koordinator.milestone-global.store'), [
                 'judul' => 'Prototype & UI awal',
@@ -67,6 +72,7 @@ class CoordinatorMilestoneGlobalTest extends TestCase
                 'tanggal_mulai' => '2026-11-01',
                 'deadline' => '2026-11-06',
                 'urutan' => 1,
+                'periode_id' => $periodeLain->id,
             ]);
 
         $response->assertRedirect(route('koordinator.milestone-global.index'));

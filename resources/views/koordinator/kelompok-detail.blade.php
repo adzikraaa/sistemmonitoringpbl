@@ -8,11 +8,10 @@
     $group = $kelompok;
     $projectName = $group->nama_kelompok ?? 'Sistem Inventaris Laboratorium';
     $projectTitle = $group->judul_proyek ?? 'Pengembangan sistem pencatatan inventaris laboratorium, perizinan, dan monitoring alat praktikum.';
-    $statusKelompok = $group->status ?? 'Aktif';
+    $statusKelompok = ($group->status ?? 'Aktif') === 'Aktif' ? 'Aktif' : 'Nonaktif';
     $kelas = $group->kelas?->nama_kelas ?? 'SIB 3C';
     $periode = $group->periode?->nama_periode ?? 'Ganjil 2026/2027';
-    $dosenName = $group->dosen?->nama ?? 'Ir. Maya Safitri, M.Sc.';
-    $dosenNip = $group->dosen?->nip ?? 'DSN-006';
+    $daftarPengampu = $group->kelas?->dosenPengampu ?? collect();
     $milestone = 40;
     $nextDate = now()->addDays(10)->translatedFormat('d F Y');
     $members = $group->anggotaKelompok ?? collect();
@@ -315,7 +314,7 @@
         color: var(--dp-brown-deep);
     }
 
-    .sim-detail-dosen-nip {
+    .sim-detail-dosen-matkul {
         font-size: 12px;
         color: var(--dp-taupe);
     }
@@ -763,8 +762,8 @@
                 <div class="sim-detail-value">{{ $kelas }}</div>
             </div>
             <div class="sim-detail-metric">
-                <div class="sim-detail-label">Dosen Pembimbing</div>
-                <div class="sim-detail-value">{{ $dosenName }}</div>
+                <div class="sim-detail-label">Dosen Pengampu Kelas</div>
+                <div class="sim-detail-value">{{ $daftarPengampu->count() }} dosen</div>
             </div>
             <div class="sim-detail-metric">
                 <div class="sim-detail-label">Capaian</div>
@@ -838,15 +837,18 @@
                     </aside>
 
                     <aside class="sim-detail-side-box">
-                        <div class="sim-detail-label">Dosen Pembimbing</div>
-                        <div class="sim-detail-dosen-wrap">
-                            <div class="sim-detail-avatar">{{ strtoupper(substr($dosenName,0,2)) }}</div>
-                            <div>
-                                <div class="sim-detail-dosen-name">{{ $dosenName }}</div>
-                                <div class="sim-detail-dosen-nip">{{ $dosenNip }}</div>
+                        <div class="sim-detail-label">Dosen Pengampu Kelas</div>
+                        @forelse($daftarPengampu as $pengampu)
+                            <div class="sim-detail-dosen-wrap">
+                                <div class="sim-detail-avatar" aria-hidden="true">{{ mb_strtoupper(mb_substr($pengampu->dosen->nama, 0, 2)) }}</div>
+                                <div>
+                                    <div class="sim-detail-dosen-name">{{ $pengampu->dosen->nama }}</div>
+                                    <div class="sim-detail-dosen-matkul">{{ $pengampu->mataKuliah->nama_matkul }}</div>
+                                </div>
                             </div>
-                        </div>
-                        <div style="font-size:13px; color:#625d59; line-height:1.7;">Pembimbing yang memantau progres kelompok, mengawal revisi proposal, serta mengecek kesiapan deliverable.</div>
+                        @empty
+                            <p>Belum ada dosen pengampu yang ditugaskan ke kelas ini.</p>
+                        @endforelse
                     </aside>
                 </div>
             </div>
@@ -1047,8 +1049,7 @@
                 <label for="statusSelect" class="sim-status-modal-label">Ubah status menjadi</label>
                 <select id="statusSelect" class="sim-status-select">
                     <option value="Aktif" {{ $statusKelompok === 'Aktif' ? 'selected' : '' }}>Aktif</option>
-                    <option value="Draft" {{ $statusKelompok === 'Draft' ? 'selected' : '' }}>Draft</option>
-                    <option value="Ditangguhkan" {{ $statusKelompok === 'Ditangguhkan' ? 'selected' : '' }}>Ditangguhkan</option>
+                    <option value="Nonaktif" {{ $statusKelompok === 'Nonaktif' ? 'selected' : '' }}>Nonaktif</option>
                 </select>
             </div>
 
@@ -1059,7 +1060,12 @@
 
         <div class="sim-status-modal-footer">
             <button type="button" class="sim-status-modal-btn sim-status-modal-btn--secondary" onclick="closeStatusModal()">Batal</button>
-            <button type="button" class="sim-status-modal-btn sim-status-modal-btn--primary" onclick="applyStatusChange()">Ubah Status</button>
+            <form method="POST" action="{{ route('koordinator.kelompok.update-status', $group) }}" onsubmit="return applyStatusChange(this)">
+                @csrf
+                @method('PATCH')
+                <input type="hidden" name="status" value="{{ $statusKelompok }}">
+                <button type="submit" class="sim-status-modal-btn sim-status-modal-btn--primary">Ubah Status</button>
+            </form>
         </div>
     </div>
 </div>
@@ -1075,21 +1081,13 @@
         if (modal) modal.classList.remove('open');
     }
 
-    function applyStatusChange() {
+    function applyStatusChange(form) {
         const select = document.getElementById('statusSelect');
-        const badge = document.getElementById('statusCurrentBadge');
-        const newStatus = select ? select.value : 'Aktif';
-
-        if (badge) {
-            badge.textContent = newStatus;
+        if (select.value === 'Nonaktif' && !window.confirm('Nonaktifkan kelompok ini? Anggota akan diarahkan kembali ke halaman login.')) {
+            return false;
         }
-
-        const detailBadge = document.querySelector('.sim-detail-badge');
-        if (detailBadge) {
-            detailBadge.textContent = newStatus;
-        }
-
-        closeStatusModal();
+        form.elements.namedItem('status').value = select.value;
+        return true;
     }
 
     function openAnggotaModal() {

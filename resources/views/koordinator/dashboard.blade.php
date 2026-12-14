@@ -406,62 +406,6 @@
     border-color: var(--krd-brown-dark);
 }
 
-/* ── Alert Bar ── */
-.krd-alert-bar {
-    display: flex;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 16px;
-    padding: 14px 20px;
-    background: #FFFBF0;
-    border: 1.5px solid #F0D080;
-    border-radius: 10px;
-    margin-bottom: 8px;
-    flex-wrap: wrap;
-}
-.krd-alert-left {
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-}
-.krd-alert-icon {
-    color: #D97706;
-    flex-shrink: 0;
-    margin-top: 1px;
-}
-.krd-alert-title {
-    font-size: 13.5px;
-    font-weight: 700;
-    color: #92400E;
-    margin: 0 0 3px 0;
-}
-.krd-alert-desc {
-    font-size: 12px;
-    color: #78350F;
-    margin: 0;
-    line-height: 1.5;
-}
-.krd-btn-kelola-milestone {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    padding: 8px 16px;
-    background: #fff;
-    border: 1.5px solid #E5C870;
-    border-radius: 8px;
-    color: #92400E;
-    font-size: 12.5px;
-    font-weight: 600;
-    text-decoration: none;
-    cursor: pointer;
-    white-space: nowrap;
-    transition: background 0.15s;
-    flex-shrink: 0;
-    align-self: center;
-}
-.krd-btn-kelola-milestone:hover {
-    background: #FEF3C7;
-}
 
 /* ── Responsive ── */
 @media (max-width: 1100px) {
@@ -731,32 +675,5 @@
     </div>
 </div>
 
-{{-- ─── Alert Bar ───────────────────────────────────── --}}
-<div class="krd-alert-bar">
-    <div class="krd-alert-left">
-        <svg class="krd-alert-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
-            <line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
-        </svg>
-        <div>
-            @if($overdueAlert)
-                <p class="krd-alert-title">{{ $overdueAlert['remaining'] }} target melewati tenggat {{ $overdueAlert['label'] }} &middot; {{ $overdueAlert['deadline']->format('d M Y') }}</p>
-                <p class="krd-alert-desc">Target berasal dari kelompok dan mata kuliah pada lingkup filter yang belum dinyatakan selesai oleh dosen.</p>
-            @elseif($milestoneChartData === [])
-                <p class="krd-alert-title">Milestone global belum tersedia</p>
-                <p class="krd-alert-desc">Tambahkan milestone global agar capaian program dapat dihitung dari data pelaksanaan.</p>
-            @else
-                <p class="krd-alert-title">Tidak ada target milestone yang melewati tenggat</p>
-                <p class="krd-alert-desc">Seluruh target yang telah jatuh tempo pada lingkup filter sudah selesai.</p>
-            @endif
-        </div>
-    </div>
-    <a href="{{ route('koordinator.milestone-global.index') }}" class="krd-btn-kelola-milestone">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/>
-        </svg>
-        Kelola milestone
-    </a>
-</div>
 
 @endsection

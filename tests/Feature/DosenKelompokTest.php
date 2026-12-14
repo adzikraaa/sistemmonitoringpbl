@@ -72,7 +72,7 @@ class DosenKelompokTest extends TestCase
         ])->saveQuietly();
 
         $response = $this->actingAs($dosen, 'dosen')
-            ->withSession(['dosen.semester_id' => (string) $periode->id])
+            ->withSession(['dosen.semester_id' => (string) $periode->id, 'dosen_active_class_id' => $kelasA->id])
             ->get(route('dosen.kelompok'));
 
         $response->assertOk();
@@ -84,7 +84,7 @@ class DosenKelompokTest extends TestCase
 
         // Filter Terlambat menampilkan tepat kartu kelompok yang terlambat
         $this->actingAs($dosen, 'dosen')
-            ->withSession(['dosen.semester_id' => (string) $periode->id])
+            ->withSession(['dosen.semester_id' => (string) $periode->id, 'dosen_active_class_id' => $kelasA->id])
             ->get(route('dosen.kelompok', ['status' => 'Terlambat']))
             ->assertOk()
             ->assertSee('Semua kelompok (1)')
@@ -93,7 +93,7 @@ class DosenKelompokTest extends TestCase
 
         // Filter Review menampilkan tepat kartu kelompok yang menunggu review
         $this->actingAs($dosen, 'dosen')
-            ->withSession(['dosen.semester_id' => (string) $periode->id])
+            ->withSession(['dosen.semester_id' => (string) $periode->id, 'dosen_active_class_id' => $kelasA->id])
             ->get(route('dosen.kelompok', ['status' => 'Review']))
             ->assertOk()
             ->assertSee('Semua kelompok (1)')
@@ -156,6 +156,7 @@ class DosenKelompokTest extends TestCase
         ]);
 
         $this->actingAs($dosen, 'dosen')
+            ->withSession(['dosen_active_class_id' => $kelasA->id])
             ->get(route('dosen.kelompok.show', $kelompok->id))
             ->assertOk()
             ->assertSee('Portal Akademik Terpadu')
@@ -164,7 +165,7 @@ class DosenKelompokTest extends TestCase
             ->assertSee('Buka Laporan Aktivitas');
     }
 
-    public function test_banner_pengingat_dinamis_dan_kirim_pengingat_menyimpan_notifikasi_serta_riwayat(): void
+    public function test_kirim_pengingat_menyimpan_notifikasi_tanpa_menampilkan_panel_pengingat(): void
     {
         $this->travelTo('2026-11-28 14:30:00');
         [$dosen, $periode, $kelasA] = $this->buatKonteksDosen();
@@ -199,18 +200,17 @@ class DosenKelompokTest extends TestCase
             'is_ketua' => true,
         ]);
 
-        // Banner menggunakan nama kelompok riil dosen, bukan hardcoded Kelompok 02
         $this->actingAs($dosen, 'dosen')
-            ->withSession(['dosen.semester_id' => (string) $periode->id])
+            ->withSession(['dosen.semester_id' => (string) $periode->id, 'dosen_active_class_id' => $kelasA->id])
             ->get(route('dosen.kelompok'))
             ->assertOk()
-            ->assertDontSee('Kelompok 02 memerlukan review berkala')
-            ->assertSee('Kelompok Uji 244107060044 belum memperbarui progres');
+            ->assertDontSee('CATATAN BIMBINGAN AKTIF')
+            ->assertDontSee('Riwayat Pengingat Bimbingan');
 
         // Kirim pengingat bimbingan
         $pesan = 'Segera unggah logbook mingguan sebelum Jumat.';
         $this->actingAs($dosen, 'dosen')
-            ->withSession(['dosen.semester_id' => (string) $periode->id])
+            ->withSession(['dosen.semester_id' => (string) $periode->id, 'dosen_active_class_id' => $kelasA->id])
             ->post(route('dosen.kelompok.pengingat'), [
                 'kelompok_nama' => 'Kelompok Uji 244107060044',
                 'pesan' => $pesan,
@@ -225,14 +225,14 @@ class DosenKelompokTest extends TestCase
             'judul' => 'Pengingat Bimbingan: Kelompok Uji 244107060044',
         ]);
 
-        // Halaman kelompok menampilkan penanda Sudah diingatkan & Riwayat Pengingat Bimbingan
+        // Kartu kelompok menampilkan penanda pengingat.
         $this->actingAs($dosen, 'dosen')
-            ->withSession(['dosen.semester_id' => (string) $periode->id])
+            ->withSession(['dosen.semester_id' => (string) $periode->id, 'dosen_active_class_id' => $kelasA->id])
             ->get(route('dosen.kelompok'))
             ->assertOk()
             ->assertSee('Sudah diingatkan')
-            ->assertSee('1 terkirim')
-            ->assertSee($pesan);
+            ->assertDontSee('Riwayat Pengingat Bimbingan')
+            ->assertDontSee($pesan);
     }
 
     /**

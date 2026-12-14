@@ -21,7 +21,7 @@ class DatabaseSeeder extends Seeder
 
         $this->call([
             MasterDataSeeder::class, // periode, mata_kuliah, kelas
-            MilestoneSeeder::class,  // milestone & deliverable (bergantung pada periode aktif)
+            MilestoneSeeder::class,  // milestone (bergantung pada periode aktif)
             MilestoneMataKuliahSeeder::class, // pivot milestone x mata kuliah aktif
             RoleSeeder::class,       // koordinator, dosen, mahasiswa
             DosenUatSeeder::class,   // akun dosen UAT aktif tanpa penugasan otomatis

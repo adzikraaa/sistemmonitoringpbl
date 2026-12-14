@@ -39,11 +39,13 @@ class KoordinatorNotifikasiTest extends TestCase
             ->get(route('koordinator.notifikasi'));
 
         $response->assertOk()
-            ->assertSee('Notifikasi & Aktivitas Sistem')
-            ->assertSee('Total Notifikasi')
-            ->assertSee('Belum Dibaca')
+            ->assertSee('<h1 class="notif-title">Notifikasi</h1>', false)
+            ->assertDontSee('Total Notifikasi')
+            ->assertDontSee('filterNotif(', false)
             ->assertSee('Dosen Menyetujui Logbook')
-            ->assertSee('Dosen Dian telah mereview logbook Kelompok Satu.');
+            ->assertSee('Dosen Dian telah mereview logbook Kelompok Satu.')
+            ->assertDontSee('Menunggu Tindakan')
+            ->assertDontSee('Lihat progres kelompok');
     }
 
     public function test_koordinator_can_mark_all_notifications_as_read(): void

@@ -15,37 +15,32 @@ class NotifikasiController extends Controller
     public function index(Request $request): View
     {
         $koordinator = $request->user('koordinator');
-        $records = $koordinator->notifikasi()->latest()->get();
+        $records = $koordinator->notifikasi()->latest()->orderByDesc('id')->get();
 
         $notifikasi = $records->map(function (Notifikasi $item): array {
             $judulLower = Str::lower($item->judul);
 
-            [$kategori, $kategoriLabel, $iconType, $actionLabel] = match (true) {
-                Str::contains($judulLower, 'proposal') => ['proposal', 'Review Proposal', 'proposal', 'Lihat kelompok'],
-                Str::contains($judulLower, ['logbook', 'milestone', 'laporan']) => ['kelompok', 'Aktivitas Dosen', 'milestone', 'Lihat progres kelompok'],
-                Str::contains($judulLower, ['penugasan', 'dosen']) => ['penugasan', 'Pemantauan Dosen', 'dosen', 'Lihat penugasan'],
-                default => ['sistem', 'Aktivitas Sistem', 'sistem', 'Lihat detail'],
+            [$kategori, $kategoriLabel, $iconType] = match (true) {
+                Str::contains($judulLower, 'proposal') => ['proposal', 'Review Proposal', 'proposal'],
+                Str::contains($judulLower, ['logbook', 'milestone', 'laporan']) => ['kelompok', 'Aktivitas Dosen', 'milestone'],
+                Str::contains($judulLower, ['penugasan', 'dosen']) => ['penugasan', 'Pemantauan Dosen', 'dosen'],
+                default => ['sistem', 'Aktivitas Sistem', 'sistem'],
             };
 
             return [
-                'id' => $item->id,
                 'kategori' => $kategori,
                 'kategori_label' => $kategoriLabel,
                 'judul' => $item->judul,
                 'pesan' => $item->isi,
-                'waktu' => $item->created_at?->diffForHumans() ?? 'Baru saja',
+                'waktu' => $item->created_at?->diffForHumans() ?? '—',
                 'is_read' => $item->dibaca_pada !== null,
-                'action_url' => $item->tautan,
-                'action_label' => $actionLabel,
                 'icon_type' => $iconType,
             ];
         })->all();
 
         return view('koordinator.notifikasi', [
             'notifikasi' => $notifikasi,
-            'totalNotif' => $records->count(),
             'unreadCount' => $records->whereNull('dibaca_pada')->count(),
-            'actionCount' => $records->whereNull('dibaca_pada')->count(),
             'periodeAktif' => Periode::query()->where('is_aktif', true)->first(),
         ]);
     }
@@ -76,6 +71,10 @@ class NotifikasiController extends Controller
         $request->user('koordinator')->notifikasi()
             ->whereNull('dibaca_pada')
             ->update(['dibaca_pada' => now()]);
+
+        if ($request->boolean('buka_notifikasi')) {
+            return redirect()->route('koordinator.notifikasi');
+        }
 
         return redirect()->route('koordinator.notifikasi')
             ->with('success', 'Semua notifikasi telah ditandai sebagai sudah dibaca.');
