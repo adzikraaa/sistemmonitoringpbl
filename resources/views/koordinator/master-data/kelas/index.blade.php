@@ -341,13 +341,7 @@
         font-weight: 600;
     }
 
-    /* ── Bottom 2-Column Section (Edit Card & Info Card) ── */
-    .figma-bottom-grid {
-        display: grid;
-        grid-template-columns: 1.65fr 1fr;
-        gap: 24px;
-        align-items: stretch;
-    }
+    .figma-edit-section { margin-top: 32px; }
 
     .figma-card {
         background: #FFFFFF;
@@ -411,39 +405,6 @@
         margin-top: 24px;
     }
 
-    /* Info Card Right */
-    .figma-info-card {
-        display: flex;
-        flex-direction: column;
-        justify-content: space-between;
-    }
-    .figma-stats-row {
-        display: flex;
-        align-items: baseline;
-        gap: 40px;
-        margin: 20px 0 16px 0;
-    }
-    .figma-stat-item {
-        display: flex;
-        flex-direction: column;
-    }
-    .figma-stat-num {
-        font-family: 'DM Serif Display', Georgia, serif;
-        font-size: 44px;
-        line-height: 1;
-        font-weight: 400;
-        color: var(--sim-brown-dark);
-    }
-    .figma-stat-lbl {
-        font-size: 12.5px;
-        color: var(--sim-text-muted);
-        margin-top: 6px;
-    }
-    .figma-info-note {
-        font-size: 13px;
-        color: var(--sim-text-muted);
-        margin: 0 0 24px 0;
-    }
 
     /* Modal Tambah Kelas */
     .figma-modal-overlay {
@@ -491,9 +452,6 @@
     }
 
     @media (max-width: 992px) {
-        .figma-bottom-grid {
-            grid-template-columns: 1fr;
-        }
         .figma-search-wrap {
             width: 100%;
         }
@@ -676,12 +634,8 @@
                                     onclick="pilihKelasEdit(
                                         {{ $kelas->id }},
                                         '{{ addslashes($kelas->nama_kelas) }}',
-                                        '{{ $tahunAngkatan }}',
                                         '{{ addslashes($kelas->prodi ?? 'D4 Sistem Informasi Bisnis') }}',
-                                        '{{ $dosenKoordinator?->id ?? '' }}',
-                                        {{ $mhsCount > 0 ? $mhsCount : 24 }},
-                                        {{ $kelas->kelompok->count() > 0 ? $kelas->kelompok->count() : 6 }},
-                                        '{{ addslashes($kelas->periode?->nama_periode ?? 'Ganjil 2026/2027') }}'
+                                        '{{ $dosenKoordinator?->id ?? '' }}'
                                     )">
                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                                     <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
@@ -765,19 +719,15 @@
     </div>
 </div>
 
-{{-- ═══════════ 6 & 7. Bagian Form Edit Kelas & Panel Informasi Kelas (Sesuai Figma) ═══════════ --}}
+{{-- Form Edit Kelas --}}
 @php
     $currentKelas = $selectedKelas;
     $namaCurrentKelas = $currentKelas?->nama_kelas ?? 'SIB 3C';
     $prodiCurrentKelas = $currentKelas?->prodi ?? 'D4 Sistem Informasi Bisnis';
-    $thnCurrentKelas = $currentKelas?->periode ? substr($currentKelas->periode->tahun_akademik, 0, 4) : '2025';
     $dosenCurrentKelas = $currentKelas?->dosenPengampu?->first()?->dosen;
-    $mhsCountCurrent = ($currentKelas && $currentKelas->mahasiswa->count() > 0) ? $currentKelas->mahasiswa->count() : 24;
-    $klpCountCurrent = ($currentKelas && $currentKelas->kelompok->count() > 0) ? $currentKelas->kelompok->count() : 6;
-    $periodeLabel = $currentKelas?->periode?->nama_periode ?? 'Ganjil 2026/2027';
 @endphp
 
-<div class="figma-bottom-grid" id="section-edit-kelas">
+<div class="figma-edit-section" id="section-edit-kelas">
     {{-- ── 6. Form Edit Kelas ── --}}
     <div class="figma-card">
         <h2 class="figma-card-title" id="edit-card-title">Edit kelas {{ $namaCurrentKelas }}</h2>
@@ -863,39 +813,6 @@
         </form>
     </div>
 
-    {{-- ── 7. Panel Informasi Kelas Sesuai Figma ── --}}
-    <div class="figma-card figma-info-card">
-        <div>
-            <h2 class="figma-card-title" id="info-card-title">
-                {{ $namaCurrentKelas }} · {{ $periodeLabel }}
-            </h2>
-
-            <div class="figma-stats-row">
-                <div class="figma-stat-item">
-                    <span class="figma-stat-num" id="info-mhs-count">{{ $mhsCountCurrent }}</span>
-                    <span class="figma-stat-lbl">mahasiswa</span>
-                </div>
-                <div class="figma-stat-item">
-                    <span class="figma-stat-num" id="info-klp-count">{{ $klpCountCurrent }}</span>
-                    <span class="figma-stat-lbl">kelompok PBL</span>
-                </div>
-            </div>
-
-            <p class="figma-info-note" id="info-dosen-note">
-                4 dari 6 kelompok sudah memiliki dosen.
-            </p>
-        </div>
-
-        <div>
-            <a href="{{ route('koordinator.penugasan-dosen.index') }}" class="btn-figma-primary" style="width: auto; justify-content: center;">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <line x1="7" y1="17" x2="17" y2="7"/>
-                    <polyline points="7 7 17 7 17 17"/>
-                </svg>
-                <span>Kelola Penugasan Dosen</span>
-            </a>
-        </div>
-    </div>
 </div>
 
 {{-- ═══════════ Modal Tambah Kelas ═══════════ --}}
@@ -968,7 +885,7 @@
 @push('scripts')
 <script>
     // ── Fungsi Interaktif Edit Kelas dari Baris Tabel ──
-    function pilihKelasEdit(id, nama, angkatan, prodi, dosenId, mhsCount, klpCount, periodeLabel) {
+    function pilihKelasEdit(id, nama, prodi, dosenId) {
         // Update header form edit
         document.getElementById('edit-card-title').textContent = 'Edit kelas ' + nama;
         document.getElementById('form-edit-kelas').action = '/koordinator/master-data/kelas/' + id;
@@ -997,12 +914,6 @@
         } else {
             selDosen.selectedIndex = 0;
         }
-
-        // Update panel info kanan
-        document.getElementById('info-card-title').textContent = nama + ' · ' + periodeLabel;
-        document.getElementById('info-mhs-count').textContent = mhsCount;
-        document.getElementById('info-klp-count').textContent = klpCount;
-        document.getElementById('info-dosen-note').textContent = '4 dari ' + klpCount + ' kelompok sudah memiliki dosen.';
 
         // Highlight baris yang dipilih
         document.querySelectorAll('.figma-table tbody tr').forEach(tr => tr.classList.remove('row--selected'));

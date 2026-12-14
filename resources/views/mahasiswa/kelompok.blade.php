@@ -7,10 +7,6 @@
 <style>
 /* Page-scoped responsive layout */
 .klp-shell { padding: 0 32px 40px; }
-.klp-banner { padding: 40px; margin-bottom: 32px; max-width: 712px; }
-.klp-banner__title { font-size: clamp(22px, 4.4vw, 32px); }
-.klp-banner-meta { display: flex; }
-.klp-banner-meta__item { min-width: 266px; }
 .klp-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 32px; align-items: start; }
 .klp-card { padding: 28px; }
 .klp-member { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 0; min-width: 0; }
@@ -25,16 +21,11 @@
 }
 @media (max-width: 768px) {
     .klp-shell { padding: 0 20px 32px; }
-    .klp-banner { padding: 24px; margin-bottom: 24px; max-width: none; }
     .klp-card { padding: 24px; }
     .klp-page-btn { min-height: 44px; }
     .klp-msg-btn { min-width: 44px; min-height: 44px; }
     .klp-add-btn { min-height: 44px; }
     .klp-link { min-height: 44px; }
-}
-@media (max-width: 600px) {
-    .klp-banner-meta { flex-direction: column; gap: 20px; }
-    .klp-banner-meta__item { min-width: 0; }
 }
 @media (max-width: 480px) {
     .klp-shell { padding: 0 16px 32px; }
@@ -46,13 +37,8 @@
 @section('content')
 
 @php
-    $anggota = [
-        ['inisial' => 'AP', 'nama' => 'Adzikra', 'peran' => 'Ketua'],
-        ['inisial' => 'BS', 'nama' => 'Tanggaq', 'peran' => 'Anggota'],
-        ['inisial' => 'RM', 'nama' => 'Dina',    'peran' => 'Anggota'],
-        ['inisial' => 'AS', 'nama' => 'Niky',    'peran' => 'Anggota'],
-        ['inisial' => 'AS', 'nama' => 'Ayu',     'peran' => 'Anggota'],
-    ];
+    $anggota = $kelompok?->mahasiswa->sortByDesc(fn ($mahasiswa) => $mahasiswa->pivot->is_ketua) ?? collect();
+    $pengampu = $kelompok?->kelas?->dosenPengampu->pluck('dosen.nama')->filter()->unique() ?? collect();
 @endphp
 
 <div style="font-family: 'Plus Jakarta Sans', 'Inter', sans-serif;">
@@ -61,7 +47,7 @@
 <div class="sim-page-header">
     <div class="sim-page-header__left">
         <p class="sim-page-header__eyebrow">KELOMPOK SAYA</p>
-        <h1 class="sim-page-header__title">Kelompok 01</h1>
+        <h1 class="sim-page-header__title">{{ $kelompok?->nama_kelompok ?? 'Belum ada kelompok' }}</h1>
         <p class="sim-page-header__desc">Ruang kolaborasi untuk menjaga proyek tetap bergerak.</p>
     </div>
 
@@ -82,37 +68,20 @@
 {{-- Main Container --}}
 <div class="klp-shell">
 
-    {{-- Banner Milestone Selanjutnya (lebar dibatasi, ada bayangan) --}}
-    <div class="klp-banner" style="background: linear-gradient(135deg, #3A291F 0%, #34241A 100%); border-radius: 24px; color: #FAF7F3; box-shadow: 0 18px 40px rgba(58,38,26,0.20);">
-
-        <p style="font-size: 11px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: #A08C7D; margin: 0 0 8px;">
-            JADWAL MILESTONE SELANJUTNYA
-        </p>
-
-        <h2 class="klp-banner__title" style="font-family: 'DM Serif Display', serif; font-weight: 400; margin: 0 0 20px; color: #FAF7F3; line-height: 1.2;">
-            Milestone 2 - Implementasi Project
-        </h2>
-
-        <div class="klp-banner-meta" style="border-top: 1px solid rgba(255,255,255,0.1); padding-top: 24px;">
-            <div class="klp-banner-meta__item">
-                <p style="font-size: 10px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: #A08C7D; margin: 0 0 6px;">
-                    JADWAL MILESTONE
-                </p>
-                <p style="font-size: 14px; font-weight: 500; margin: 0; color: #FAF7F3;">
-                    Selasa, 29 September 2026
-                </p>
-            </div>
-
-            <div>
-                <p style="font-size: 10px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: #A08C7D; margin: 0 0 6px;">
-                    PROGRES PROJECT
-                </p>
-                <p style="font-size: 14px; font-weight: 500; margin: 0; color: #FAF7F3;">
-                    65%
-                </p>
-            </div>
+    <dl class="klp-card" style="display: flex; flex-wrap: wrap; gap: 16px 32px; margin: 0 0 32px; background: #fff; border: 1px solid var(--sim-border); border-radius: 24px;">
+        <div style="flex: 1 1 175px;">
+            <dt style="font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--sim-text-muted);">Kelas</dt>
+            <dd style="margin: 6px 0 0; font-size: 14px;">{{ $kelompok?->kelas?->nama_kelas ?? 'Belum ditentukan' }}</dd>
         </div>
-    </div>
+        <div style="flex: 1 1 175px;">
+            <dt style="font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--sim-text-muted);">Dosen pengampu</dt>
+            <dd style="margin: 6px 0 0; font-size: 14px;">{{ $pengampu->isNotEmpty() ? $pengampu->implode(', ') : 'Belum ditentukan' }}</dd>
+        </div>
+        <div style="flex: 1 1 175px;">
+            <dt style="font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--sim-text-muted);">Judul proyek</dt>
+            <dd style="margin: 6px 0 0; font-size: 14px;">{{ $kelompok?->judul_proyek ?: 'Belum ditentukan' }}</dd>
+        </div>
+    </dl>
 
     {{-- Grid 2 Kolom --}}
     <div class="klp-grid">
@@ -144,22 +113,22 @@
 
             {{-- List Anggota --}}
             <div style="display: flex; flex-direction: column; padding-top: 0;">
-                @foreach ($anggota as $a)
+                @forelse ($anggota as $mahasiswa)
                     <div class="klp-member {{ $loop->last ? '' : 'klp-member--bordered' }}">
                         <div class="klp-member__id">
                             <div class="klp-avatar" style="width: 38px; height: 38px; border-radius: 50%; background: #EBE1CC; color: #6E5B3E; display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600;">
-                                {{ $a['inisial'] }}
+                                {{ mb_strtoupper(mb_substr($mahasiswa->nama, 0, 2)) }}
                             </div>
                             <div class="klp-member__txt">
                                 <p style="font-size: 14px; font-weight: 600; color: var(--sim-text-dark); margin: 0 0 1px;">
-                                    {{ $a['nama'] }}
+                                    {{ $mahasiswa->nama }}
                                 </p>
                                 <p style="font-size: 12px; color: var(--sim-text-muted); margin: 0;">
-                                    {{ $a['peran'] }}
+                                    {{ $mahasiswa->pivot->role_label ?: ($mahasiswa->pivot->is_ketua ? 'Ketua' : 'Anggota') }}
                                 </p>
                             </div>
                         </div>
-                        <button type="button" class="klp-msg-btn" aria-label="Pesan {{ $a['nama'] }}"
+                        <button type="button" class="klp-msg-btn" aria-label="Pesan {{ $mahasiswa->nama }}"
                             style="border: none; background: transparent; color: var(--sim-text-light); cursor: pointer; padding: 6px;">
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none"
                                 stroke="currentColor" stroke-width="1.75"
@@ -170,7 +139,9 @@
                             </svg>
                         </button>
                     </div>
-                @endforeach
+                @empty
+                    <p style="font-size: 13px; color: var(--sim-text-muted);">Belum ada anggota kelompok.</p>
+                @endforelse
             </div>
 
             {{-- Tombol Tambah anggota (pojok kanan bawah card) --}}
@@ -203,18 +174,6 @@
                 Pekerjaan kelompok saat ini adalah menerjemahkan temuan lapangan menjadi prototipe yang bisa dipelajari bersama.
             </p>
 
-            {{-- Progress Bar --}}
-            <div style="margin-bottom: 20px;">
-                <div style="display: flex; justify-content: space-between; font-size: 13px; color: var(--sim-text-muted); margin-bottom: 8px;">
-                    <span>Progress</span>
-                    <span style="font-weight: 500;">65%</span>
-                </div>
-
-                <div style="width: 100%; height: 8px; background: #E8E2D9; border-radius: 999px; overflow: hidden;">
-                    <div style="width: 65%; height: 100%; background: #3F6B4E; border-radius: 999px;"></div>
-                </div>
-            </div>
-
             {{-- Aktivitas Tercatat --}}
             <div style="display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--sim-text-body); margin-bottom: 34px;">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none"
@@ -222,7 +181,7 @@
                     stroke-linecap="round" stroke-linejoin="round">
                     <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
                 </svg>
-                <span>4 aktivitas tercatat</span>
+                <span>{{ $kelompok?->logbook_milestone_count ?? 0 }} aktivitas tercatat</span>
             </div>
 
             {{-- Link Buka Catatan Proses --}}

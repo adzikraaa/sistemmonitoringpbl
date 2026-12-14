@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
@@ -33,9 +34,17 @@ class MahasiswaController extends Controller
         return view('mahasiswa.dashboard', $this->sharedViewData());
     }
 
-    public function kelompok()
+    public function kelompok(): View
     {
-        return view('mahasiswa.kelompok', $this->sharedViewData());
+        $kelompok = Auth::guard('mahasiswa')->user()?->kelompok()
+            ->whereRelation('periode', 'is_aktif', true)
+            ->with(['kelas.dosenPengampu.dosen', 'mahasiswa'])
+            ->withCount('logbookMilestone')
+            ->orderByDesc('kelompok.periode_id')
+            ->orderByDesc('kelompok.id')
+            ->first();
+
+        return view('mahasiswa.kelompok', [...$this->sharedViewData(), 'kelompok' => $kelompok]);
     }
 
     public function proposal()
