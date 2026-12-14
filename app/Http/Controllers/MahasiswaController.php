@@ -132,18 +132,9 @@ class MahasiswaController extends Controller
     public function kelompok()
     {
         $kelompok = $this->kelompokAktif();
-        $progres = $kelompok
-            ? app(ProgressService::class)->untukKelompok($kelompok)
-            : $this->kosongProgres();
+        $kelompok?->loadMissing('kelas.dosenPengampu.dosen');
+        $pengampu = $kelompok?->kelas?->dosenPengampu->pluck('dosen.nama')->filter()->unique() ?? collect();
         $logbookStats = $kelompok ? $this->logbookStats($kelompok) : $this->kosongLogbookStats();
-
-        // Milestone berikutnya: yang deadline-nya belum lewat; jika tidak ada, ambil yang pertama
-        $milestones = $kelompok
-            ? Milestone::where('periode_id', $kelompok->periode_id)->orderBy('urutan')->get()
-            : collect();
-        $nextMilestone = $milestones->first(
-            fn ($m) => $m->deadline && $m->deadline->copy()->endOfDay()->isFuture()
-        ) ?? $milestones->first();
 
         // Judul proyek: utamakan judul kelompok, jika kosong pakai judul proposal terbaru
         $proposalTerbaru = $kelompok?->proposal?->sortByDesc('id')->first();
@@ -154,11 +145,9 @@ class MahasiswaController extends Controller
 
         return view('mahasiswa.kelompok', array_merge($this->sharedViewData(), [
             'kelompok' => $kelompok,
-            'progres' => $progres,
             'anggota' => $this->anggotaView($kelompok),
             'logbookStats' => $logbookStats,
-            'nextMilestone' => $nextMilestone,
-            'pembimbing' => $kelompok?->dosen,
+            'pengampu' => $pengampu,
             'judulProyek' => $judulProyek !== '' ? $judulProyek : null,
         ]));
     }

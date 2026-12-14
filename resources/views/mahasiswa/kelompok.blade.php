@@ -7,10 +7,6 @@
 <style>
 /* Page-scoped responsive layout */
 .klp-shell { padding: 0 32px 40px; }
-.klp-banner { padding: 40px; margin-bottom: 32px; max-width: 712px; }
-.klp-banner__title { font-size: clamp(22px, 4.4vw, 32px); }
-.klp-banner-meta { display: flex; }
-.klp-banner-meta__item { min-width: 266px; }
 .klp-info { display: grid; grid-template-columns: 1fr 1fr 1.6fr; gap: 24px; padding: 24px 28px; margin-bottom: 32px; background: #FFFFFF; border: 1px solid var(--sim-border); border-radius: 24px; box-shadow: 0 8px 24px rgba(58,38,26,0.05); }
 .klp-info__label { font-size: 10px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--sim-text-muted); margin: 0 0 6px; }
 .klp-info__value { font-size: 14px; font-weight: 600; color: var(--sim-text-dark); margin: 0; overflow-wrap: anywhere; }
@@ -31,15 +27,10 @@
 
 @media (max-width: 768px) {
     .klp-shell { padding: 0 20px 32px; }
-    .klp-banner { padding: 24px; margin-bottom: 24px; max-width: none; }
     .klp-card { padding: 24px; }
     .klp-link { min-height: 44px; }
 }
 
-@media (max-width: 600px) {
-    .klp-banner-meta { flex-direction: column; gap: 20px; }
-    .klp-banner-meta__item { min-width: 0; }
-}
 
 @media (max-width: 480px) {
     .klp-shell { padding: 0 16px 32px; }
@@ -51,8 +42,6 @@
 @section('content')
 
 @php
-    // Aman walau controller belum mengirim variabel tambahan
-    $pembimbingKlp = $pembimbing ?? $kelompok?->dosen;
     $judulKlp = $judulProyek ?? ($kelompok?->judul_proyek ?: null);
 @endphp
 
@@ -70,39 +59,7 @@
     {{-- Main Container --}}
     <div class="klp-shell">
 
-        {{-- Banner Milestone Selanjutnya --}}
-        <div class="klp-banner" style="background: linear-gradient(135deg, #3A291F 0%, #34241A 100%); border-radius: 24px; color: #FAF7F3; box-shadow: 0 18px 40px rgba(58,38,26,0.20);">
-
-            <p style="font-size: 11px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: #A08C7D; margin: 0 0 8px;">
-                MILESTONE PERIODE
-            </p>
-
-            <h2 class="klp-banner__title" style="font-family: 'DM Serif Display', serif; font-weight: 400; margin: 0 0 20px; color: #FAF7F3; line-height: 1.2;">
-                {{ $nextMilestone ? $nextMilestone->kode.' - '.$nextMilestone->judul : 'Belum ada milestone' }}
-            </h2>
-
-            <div class="klp-banner-meta" style="border-top: 1px solid rgba(255,255,255,0.1); padding-top: 24px;">
-                <div class="klp-banner-meta__item">
-                    <p style="font-size: 10px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: #A08C7D; margin: 0 0 6px;">
-                        JADWAL MILESTONE
-                    </p>
-                    <p style="font-size: 14px; font-weight: 500; margin: 0; color: #FAF7F3;">
-                        {{ $nextMilestone?->deadline?->copy()->timezone(config('app.timezone'))->locale('id')->translatedFormat('l, d F Y') ?? 'Belum ditetapkan' }}
-                    </p>
-                </div>
-
-                <div>
-                    <p style="font-size: 10px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: #A08C7D; margin: 0 0 6px;">
-                        PROGRES PROJECT
-                    </p>
-                    <p style="font-size: 14px; font-weight: 500; margin: 0; color: #FAF7F3;">
-                        {{ $progres['persen'] }}%
-                    </p>
-                </div>
-            </div>
-        </div>
-
-        {{-- Info Kelompok: kelas, dosen pembimbing, judul proyek --}}
+        {{-- Info Kelompok: kelas, dosen pengampu, judul proyek --}}
         @if ($kelompok)
             <div class="klp-info">
                 <div>
@@ -111,9 +68,9 @@
                 </div>
 
                 <div>
-                    <p class="klp-info__label">DOSEN PEMBIMBING</p>
-                    @if ($pembimbingKlp)
-                        <p class="klp-info__value">{{ $pembimbingKlp->nama }}</p>
+                    <p class="klp-info__label">DOSEN PENGAMPU</p>
+                    @if ($pengampu->isNotEmpty())
+                        <p class="klp-info__value">{{ $pengampu->implode(', ') }}</p>
                     @else
                         <p class="klp-info__value klp-info__value--muted">Belum ditentukan</p>
                     @endif
@@ -197,25 +154,6 @@
                 <p style="font-size: 13px; color: var(--sim-text-body); line-height: 1.45; margin: 0 0 24px;">
                     Pekerjaan kelompok saat ini adalah menerjemahkan temuan lapangan menjadi prototipe yang bisa dipelajari bersama.
                 </p>
-
-                {{-- Progress Bar --}}
-                <div style="margin-bottom: 20px;">
-                    <div style="display: flex; justify-content: space-between; font-size: 13px; color: var(--sim-text-muted); margin-bottom: 8px;">
-                        <span>Progress keseluruhan</span>
-                        <span style="font-weight: 500;">
-                            {{ $progres['persen'] }}%
-                            ({{ $progres['selesai'] }}/{{ $progres['total'] }})
-                        </span>
-                    </div>
-
-                    <div style="width: 100%; height: 8px; background: #E8E2D9; border-radius: 999px; overflow: hidden;">
-                        <div style="width: {{ $progres['persen'] }}%; height: 100%; background: #3F6B4E; border-radius: 999px;"></div>
-                    </div>
-
-                    @if(! $progres['punya_data'])
-                        <p style="font-size: 11px; color: var(--sim-text-muted); margin: 8px 0 0;">Belum ada data</p>
-                    @endif
-                </div>
 
                 {{-- Aktivitas Tercatat --}}
                 <div style="display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--sim-text-body); margin-bottom: 34px;">
