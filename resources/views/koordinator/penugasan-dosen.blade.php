@@ -55,8 +55,8 @@
         </button>
     </div>
 
-    {{-- 4 Stat Cards --}}
-    <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 26px;">
+    {{-- Stat Cards --}}
+    <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 26px;">
         {{-- Card 1: Dosen Penilai Tersedia --}}
         <div style="background: #FFFFFF; border: 1px solid #E8E2D8; border-radius: 12px; padding: 20px 22px;">
             <div style="font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: #786F65; text-transform: uppercase;">
@@ -64,16 +64,6 @@
             </div>
             <div style="font-family: 'DM Serif Display', Georgia, serif; font-size: 34px; color: #2D2621; margin-top: 6px; line-height: 1;">
                 {{ $metrik['dosen_tersedia'] }}
-            </div>
-        </div>
-
-        {{-- Card 2: Kelas Terliput --}}
-        <div style="background: #FFFFFF; border: 1px solid #E8E2D8; border-radius: 12px; padding: 20px 22px;">
-            <div style="font-size: 11px; font-weight: 700; letter-spacing: 0.08em; color: #786F65; text-transform: uppercase;">
-                KELAS TERLIPUT
-            </div>
-            <div style="font-family: 'DM Serif Display', Georgia, serif; font-size: 34px; color: #2D2621; margin-top: 6px; line-height: 1;">
-                {{ $metrik['kelas_terliput_ratio'] }}
             </div>
         </div>
 
@@ -149,7 +139,7 @@
                                         {{ $row['nama_matkul'] }}
                                     </div>
                                     <div style="font-size: 12px; color: #A3978A; margin-top: 2px;">
-                                        Semester 5 · {{ $row['kelas_terliput'] }} kelas terliput
+                                        {{ $row['sks'] }} SKS
                                     </div>
                                 </td>
 
@@ -245,7 +235,7 @@
 
                 <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px;">
                     <span style="font-size: 11px; color: #A3978A;">Master Data → Pengguna · Dosen penilai PBL</span>
-                    <a href="#" style="font-size: 11.5px; color: #875529; text-decoration: none; font-weight: 600;">Kelola »</a>
+                    <a href="{{ route('koordinator.master-data.pengguna', ['role' => 'dosen']) }}" style="font-size: 11.5px; color: #875529; text-decoration: none; font-weight: 600;">Kelola »</a>
                 </div>
 
                 {{-- Search Box --}}
@@ -281,7 +271,7 @@
                                         {{ $dosen['subtitle'] }}
                                     </div>
                                     <div style="font-size: 11px; color: #786F65; margin-top: 4px;">
-                                        {{ $dosen['assigned_count'] }}/3 mata kuliah · {{ $dosen['slot_tersedia'] }} slot tersedia
+                                        {{ $dosen['assigned_count'] }}/1 mata kuliah · {{ $dosen['slot_tersedia'] }} slot tersedia
                                     </div>
                                     {{-- Progress Bar --}}
                                     <div style="width: 100%; height: 4px; background: #EFEBE4; border-radius: 2px; margin-top: 4px; overflow: hidden;">
@@ -325,7 +315,7 @@
     <div style="padding: 24px 28px 18px; border-bottom: 1px solid #E8E2D8; display: flex; align-items: flex-start; justify-content: space-between;">
         <div>
             <div style="font-size: 10px; font-weight: 700; letter-spacing: 0.1em; color: #A3978A; text-transform: uppercase;">
-                PENUGASAN / GANJIL 2026/2027
+                PENUGASAN / {{ strtoupper($activePeriode->nama_periode ?? 'PERIODE AKTIF') }}
             </div>
             <h2 id="drawerTitle" style="font-family: 'DM Serif Display', Georgia, serif; font-size: 24px; color: #2D2621; margin: 4px 0 4px; font-weight: 400;">
                 Tugaskan Dosen
@@ -387,7 +377,7 @@
                                 </div>
                                 <div style="min-width: 0;">
                                     <div style="font-size: 12.5px; font-weight: 700; color: #2D2621; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-                                        {{ $dosen['nama'] }} · {{ $dosen['assigned_count'] }}/3 penugasan
+                                        {{ $dosen['nama'] }} · {{ $dosen['assigned_count'] }}/1 penugasan
                                     </div>
                                     <div style="font-size: 11px; color: #786F65;">
                                         {{ $dosen['nidn'] }} · mendapat {{ $dosen['assigned_count'] }} penugasan
@@ -448,7 +438,7 @@
                             <input type="checkbox"
                                    name="mata_kuliah_ids[]"
                                    value="{{ $mk->id }}"
-                                   onchange="onMkCheckboxChange()"
+                                   onchange="onMkCheckboxChange(this)"
                                    style="width: 16px; height: 16px; accent-color: #5C3E21;">
                             <span style="font-size: 13px; font-weight: 600; color: #2D2621;">
                                 {{ $mk->nama_matkul }}
@@ -471,7 +461,7 @@
                     <div id="capacityProgressBar" style="width: 0%; height: 100%; background: #875529; border-radius: 3px; transition: width 0.2s;"></div>
                 </div>
                 <div style="font-size: 11px; color: #A3978A; margin-top: 6px;">
-                    Batas 3 mata kuliah per dosen · tidak melebihi kapasitas
+                    Batas 1 mata kuliah per dosen
                 </div>
             </div>
 
@@ -582,7 +572,7 @@
         document.getElementById('drawerForm').reset();
         document.querySelectorAll('.drawer-dosen-card').forEach(card => {
             card.style.borderColor = '#E8E2D8';
-            card.style.background = card.getAttribute('data-assigned') >= 3 ? '#F9F7F5' : '#FFFFFF';
+            card.style.background = card.getAttribute('data-assigned') >= 1 ? '#F9F7F5' : '#FFFFFF';
             const ind = card.querySelector('.radio-indicator');
             if (ind) {
                 ind.style.borderColor = '#CFC7BC';
@@ -613,7 +603,7 @@
                 selectedDosenAssigned = parseInt(card.getAttribute('data-assigned') || '0');
             } else {
                 card.style.borderColor = '#E8E2D8';
-                card.style.background = card.getAttribute('data-assigned') >= 3 ? '#F9F7F5' : '#FFFFFF';
+                card.style.background = card.getAttribute('data-assigned') >= 1 ? '#F9F7F5' : '#FFFFFF';
                 if (ind) {
                     ind.style.borderColor = '#CFC7BC';
                     ind.style.background = '#FFFFFF';
@@ -624,7 +614,12 @@
         updateCapacityPreview();
     }
 
-    function onMkCheckboxChange() {
+    function onMkCheckboxChange(changedCheckbox = null) {
+        if (changedCheckbox && changedCheckbox.checked) {
+            document.querySelectorAll('input[name="mata_kuliah_ids[]"]').forEach(checkbox => {
+                if (checkbox !== changedCheckbox) checkbox.checked = false;
+            });
+        }
         document.querySelectorAll('.mk-checkbox-card').forEach(card => {
             const cb = card.querySelector('input[type="checkbox"]');
             if (cb && cb.checked) {
@@ -656,11 +651,11 @@
             return;
         }
 
-        calcEl.innerText = `${selectedDosenAssigned} saat ini + ${checkedMkCount} penugasan baru = ${totalAfter} / 3 penugasan`;
-        const percent = Math.min(100, Math.round((totalAfter / 3) * 100));
+        calcEl.innerText = `${selectedDosenAssigned} saat ini + ${checkedMkCount} penugasan baru = ${totalAfter} / 1 penugasan`;
+        const percent = Math.min(100, Math.round(totalAfter * 100));
         barEl.style.width = `${percent}%`;
 
-        if (totalAfter > 3) {
+        if (totalAfter > 1) {
             statusEl.innerText = '• Melebihi Kapasitas';
             statusEl.style.color = '#9B2C2C';
             barEl.style.background = '#9B2C2C';

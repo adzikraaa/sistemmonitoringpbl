@@ -80,7 +80,7 @@
     /* ── Cards & Grid System ── */
     .figma-bottom-grid {
         display: grid;
-        grid-template-columns: 1.65fr 1fr;
+        grid-template-columns: minmax(0, 1fr);
         gap: 24px;
         align-items: stretch;
     }
@@ -232,6 +232,11 @@
         color: var(--sim-green-badge-text);
         border: 1px solid #D1E5CF;
     }
+    .figma-alert--error {
+        background: #FDF2F2;
+        color: #9B1C1C;
+        border: 1px solid #F8B4B4;
+    }
 
     /* Modal Styling */
     .figma-modal-overlay {
@@ -270,11 +275,20 @@
 {{-- Flash Message Success --}}
 @if(session('success'))
 <div class="figma-alert figma-alert--success">
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
-        <polyline points="22 4 12 14.01 9 11.01"/>
-    </svg>
     <span>{{ session('success') }}</span>
+</div>
+@endif
+
+@if($errors->any() && old('_form_mode') !== 'create')
+<div class="figma-alert figma-alert--error">
+    <div>
+        <strong>Gagal menyimpan periode:</strong>
+        <ul style="margin: 4px 0 0 18px; padding: 0;">
+            @foreach($errors->all() as $error)
+                <li>{{ $error }}</li>
+            @endforeach
+        </ul>
+    </div>
 </div>
 @endif
 
@@ -287,11 +301,7 @@
     </div>
 
     <button type="button" class="btn-figma-primary" onclick="openModalTambah()">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
-            <line x1="12" y1="5" x2="12" y2="19"/>
-            <line x1="5" y1="12" x2="19" y2="12"/>
-        </svg>
-        <span>Tambah semester</span>
+        Tambah semester
     </button>
 </div>
 
@@ -317,9 +327,17 @@
         <p class="figma-card-subtitle">Perubahan berlaku untuk seluruh kelas, kelompok, dan dosen.</p>
 
         @if($periodeAktif)
+        @php
+            $isEditOld = old('_form_mode') === 'edit';
+            $namaSemesterEdit = $isEditOld ? (string) old('nama_periode', '') : $periodeAktif->namaSemester();
+            $tahunAkademikEdit = $isEditOld ? (string) old('tahun_akademik', '') : $periodeAktif->tahun_akademik;
+            $tanggalMulaiEdit = $isEditOld ? (string) old('tanggal_mulai', '') : $periodeAktif->tanggal_mulai->format('Y-m-d');
+            $tanggalSelesaiEdit = $isEditOld ? (string) old('tanggal_selesai', '') : $periodeAktif->tanggal_selesai->format('Y-m-d');
+        @endphp
         <form action="{{ route('koordinator.periode.update', $periodeAktif->id) }}" method="POST">
             @csrf
             @method('PUT')
+            <input type="hidden" name="_form_mode" value="edit">
 
             <div style="font-size: 10.5px; font-weight: 700; letter-spacing: 0.1em; color: var(--sim-text-light); text-transform: uppercase; margin-bottom: 12px;">
                 SEMESTER UTAMA
@@ -328,45 +346,40 @@
             <div class="figma-form-row">
                 <div class="figma-form-group" style="margin: 0;">
                     <label class="figma-form-label">Nama semester</label>
-                    <input type="text" name="nama_periode" value="{{ old('nama_periode', $periodeAktif->nama_periode) }}" class="figma-input" required>
+                    <select name="nama_periode" class="figma-input-select" required>
+                        <option value="Ganjil" {{ $namaSemesterEdit === 'Ganjil' ? 'selected' : '' }}>Ganjil</option>
+                        <option value="Genap" {{ $namaSemesterEdit === 'Genap' ? 'selected' : '' }}>Genap</option>
+                    </select>
                 </div>
                 <div class="figma-form-group" style="margin: 0;">
                     <label class="figma-form-label">Tahun akademik</label>
-                    <select name="tahun_akademik" class="figma-input-select">
-                        <option value="2026/2027" {{ $periodeAktif->tahun_akademik == '2026/2027' ? 'selected' : '' }}>2026/2027</option>
-                        <option value="2025/2026" {{ $periodeAktif->tahun_akademik == '2025/2026' ? 'selected' : '' }}>2025/2026</option>
-                    </select>
+                    <input type="text" name="tahun_akademik" value="{{ $tahunAkademikEdit }}" placeholder="Contoh: 2026/2027" class="figma-input" required>
                 </div>
             </div>
 
             <div class="figma-form-row">
                 <div class="figma-form-group" style="margin: 0;">
                     <label class="figma-form-label">Tanggal mulai</label>
-                    <input type="date" name="tanggal_mulai" value="{{ old('tanggal_mulai', $periodeAktif->tanggal_mulai->format('Y-m-d')) }}" class="figma-input" required>
+                    <input type="date" name="tanggal_mulai" value="{{ $tanggalMulaiEdit }}" class="figma-input" required>
                 </div>
                 <div class="figma-form-group" style="margin: 0;">
                     <label class="figma-form-label">Tanggal selesai</label>
-                    <input type="date" name="tanggal_selesai" value="{{ old('tanggal_selesai', $periodeAktif->tanggal_selesai->format('Y-m-d')) }}" class="figma-input" required>
+                    <input type="date" name="tanggal_selesai" value="{{ $tanggalSelesaiEdit }}" class="figma-input" required>
                 </div>
             </div>
 
-            <div class="figma-form-group">
-                <label class="figma-form-label">Status periode</label>
-                <select class="figma-input-select">
-                    <option value="aktif">Aktif — menerima aktivitas PBL</option>
-                </select>
-            </div>
 
-            <!-- Switch Status Aktif -->
-            <div style="background: var(--sim-cream-head); border: 1px solid var(--sim-border-warm); border-radius: 12px; padding: 16px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px;">
+            {{-- Informasi dekoratif lama dihapus dari tampilan.
+            <div style="background: var(--sim-cream-head); border: 1px solid var(--sim-border-warm); border-radius: 12px; padding: 14px 16px; display: flex; align-items: flex-start; gap: 12px; margin-bottom: 20px;">
+                <span style="font-size: 16px;">ℹ️</span>
                 <div>
-                    <h4 style="font-size: 13px; font-weight: 700; color: var(--sim-brown-dark); margin: 0 0 2px 0;">Jadikan semester aktif</h4>
-                    <p style="font-size: 12px; color: var(--sim-text-muted); margin: 0;">Menjadi acuan default seluruh ruang kerja.</p>
+                    <h4 style="font-size: 13px; font-weight: 700; color: var(--sim-brown-dark); margin: 0 0 2px 0;">
+                        Status: {{ $periodeAktif->is_aktif ? 'Semester Aktif' : 'Semester Nonaktif' }}
+                    </h4>
+                    <p style="font-size: 12px; color: var(--sim-text-muted); margin: 0;">
+                        Untuk mengubah semester aktif, gunakan tombol <strong>Aktifkan</strong> pada tabel riwayat di bawah.
+                    </p>
                 </div>
-                <label class="relative inline-flex items-center cursor-pointer">
-                    <input type="checkbox" name="is_aktif" value="1" class="sr-only peer" {{ $periodeAktif->is_aktif ? 'checked' : '' }}>
-                    <div class="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[var(--sim-brown-btn)]"></div>
-                </label>
             </div>
 
             <!-- Warning Notice -->
@@ -378,27 +391,41 @@
                 </div>
             </div>
 
+            --}}
             <!-- Action Buttons -->
             <div style="display: flex; align-items: center; justify-content: space-between; padding-top: 16px; border-top: 1px solid var(--sim-border-warm);">
-                <button type="button" style="color: #DC2626; background: none; border: none; font-size: 13px; font-weight: 500; cursor: pointer; text-decoration: underline;">
-                    Nonaktifkan semester
-                </button>
+               @if($periodeAktif && $periodeAktif->is_aktif)
+                    <button type="button" onclick="if(confirm('Yakin ingin menonaktifkan semester aktif ini?')) document.getElementById('form-nonaktifkan-periode').submit();" style="color: #DC2626; background: none; border: none; font-size: 13px; font-weight: 500; cursor: pointer; text-decoration: underline; padding: 0;">
+                        Nonaktifkan semester
+                    </button>
+                @else
+                    <span></span>
+                @endif
 
-                <div style="display: flex; items-center; gap: 10px;">
-                    <button type="reset" class="btn-figma-outline">Batal</button>
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <!-- DIPERBAIKI: Menggunakan window.location.reload() agar tombol batal mereset form -->
+                    <button type="button" class="btn-figma-outline" onclick="window.location.reload();">Batal</button>
                     <button type="submit" class="btn-figma-primary">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                            <polyline points="20 6 9 17 4 12"/>
-                        </svg>
-                        <span>Simpan perubahan</span>
+                        Simpan perubahan
                     </button>
                 </div>
             </div>
         </form>
+
+        @if($periodeAktif && $periodeAktif->is_aktif)
+            <form id="form-nonaktifkan-periode" action="{{ route('koordinator.periode.deactivate', $periodeAktif) }}" method="POST" style="display: none;">
+                @csrf
+            </form>
+        @endif
+        @else
+            <div style="padding: 32px 0; text-align: center; color: var(--sim-text-muted);">
+                <p style="margin: 0 0 6px; font-weight: 600; color: var(--sim-brown-dark);">Belum ada semester aktif</p>
+                <p style="margin: 0; font-size: 12.5px;">Aktifkan salah satu semester pada tabel riwayat atau tambahkan semester baru.</p>
+            </div>
         @endif
     </div>
 
-    <!-- KOLOM KANAN: Sidebar Info Satu Periode Satu Acuan -->
+    {{-- Kartu penjelasan dan angka fallback "Satu periode, satu acuan" dihapus dari tampilan.
     <div style="display: flex; flex-direction: column; gap: 18px;">
         <div class="figma-card" style="padding: 24px;">
             <h3 style="font-family: 'DM Serif Display', Georgia, serif; font-size: 20px; color: var(--sim-brown-dark); margin: 0 0 8px 0;">Satu periode, satu acuan</h3>
@@ -423,6 +450,7 @@
             </p>
         </div>
     </div>
+    --}}
 
 </div>
 
@@ -447,10 +475,10 @@
             @foreach($riwayatPeriode as $row)
                 <tr>
                     <td style="font-weight: 700; color: var(--sim-brown-dark);">
-                        {{ $row->nama_periode }} {{ $row->tahun_akademik }}
+                        {{ $row->labelPeriode() }}
                     </td>
                     <td style="color: var(--sim-text-muted);">
-                        {{ $row->tanggal_mulai->format('d M Y') }} – {{ $row->tanggal_selesai->format('d M Y') }}
+                        {{ $row->tanggal_mulai->locale('id')->translatedFormat('d M Y') }} - {{ $row->tanggal_selesai->locale('id')->translatedFormat('d M Y') }}
                     </td>
                     <td>
                         @if($row->is_aktif)
@@ -470,15 +498,16 @@
                     </td>
                     <td class="col-aksi">
                         @if(!$row->is_aktif)
-                            <form action="{{ route('koordinator.periode.toggle-aktif', $row->id) }}" method="POST" style="display: inline;">
+                            <form action="{{ route('koordinator.periode.activate', $row) }}" method="POST" style="display: inline;">
                                 @csrf
-                                @method('PATCH')
                                 <button type="submit" style="background: none; border: none; color: var(--sim-brown-btn); font-weight: 600; font-size: 13px; cursor: pointer; text-decoration: underline;">
                                     Aktifkan
                                 </button>
                             </form>
                         @else
-                            <span style="color: var(--sim-text-light); font-size: 12.5px;">Edit periode</span>
+                            <button type="button" onclick="window.scrollTo({top: 0, behavior: 'smooth'});" style="background: none; border: none; color: var(--sim-brown-btn); font-weight: 600; font-size: 13px; cursor: pointer; text-decoration: underline;">
+                                Edit periode
+                            </button>
                         @endif
                     </td>
                 </tr>
@@ -488,6 +517,14 @@
 </div>
 
 {{-- ═══════════ Modal Tambah Semester ═══════════ --}}
+@php
+    $isCreateOld = old('_form_mode') === 'create';
+    $namaSemesterModal = $isCreateOld ? (string) old('nama_periode', '') : '';
+    $tahunAkademikModal = $isCreateOld ? (string) old('tahun_akademik', '') : '';
+    $tanggalMulaiModal = $isCreateOld ? (string) old('tanggal_mulai', '') : '';
+    $tanggalSelesaiModal = $isCreateOld ? (string) old('tanggal_selesai', '') : '';
+    $isAktifModal = $isCreateOld && (bool) old('is_aktif');
+@endphp
 <div id="modal-tambah-semester" class="figma-modal-overlay">
     <div class="figma-modal" role="dialog" aria-modal="true">
         <h3 style="font-family: 'DM Serif Display', Georgia, serif; font-size: 24px; font-weight: 400; color: var(--sim-brown-dark); margin: 0 0 6px 0;">
@@ -496,52 +533,55 @@
         <p style="font-size: 13px; color: var(--sim-text-muted); margin: 0 0 20px 0;">
             Buat semester baru untuk kalender akademik PBL.
         </p>
-
+        @if($errors->any() && $isCreateOld)
+            <div id="modal-tambah-error" class="figma-alert figma-alert--error" style="margin-bottom: 16px;">
+                <span>{{ $errors->first() }}</span>
+            </div>
+        @endif
         <!-- Tambahkan id="form-tambah-semester" pada tag form -->
         <form id="form-tambah-semester" action="{{ route('koordinator.periode.store') }}" method="POST">
             @csrf
+            <input type="hidden" name="_form_mode" value="create">
 
             <div class="figma-form-group">
                 <label class="figma-form-label">Nama Semester <span style="color:#DC2626">*</span></label>
                 <select name="nama_periode" class="figma-input-select" required>
-                    <option value="" disabled selected>-- Pilih Semester --</option>
-                    <option value="Ganjil" {{ old('nama_periode') == 'Ganjil' ? 'selected' : '' }}>Ganjil</option>
-                    <option value="Genap" {{ old('nama_periode') == 'Genap' ? 'selected' : '' }}>Genap</option>
+                    <option value="" disabled {{ $namaSemesterModal === '' ? 'selected' : '' }}>-- Pilih Semester --</option>
+                    <option value="Ganjil" {{ $namaSemesterModal === 'Ganjil' ? 'selected' : '' }}>Ganjil</option>
+                    <option value="Genap" {{ $namaSemesterModal === 'Genap' ? 'selected' : '' }}>Genap</option>
                 </select>
             </div>
 
             <div class="figma-form-group">
                 <label class="figma-form-label">Tahun Akademik <span style="color:#DC2626">*</span></label>
-                <input type="text" name="tahun_akademik" value="{{ old('tahun_akademik') }}" placeholder="cth: 2026/2027" class="figma-input" required>
+                <input type="text" name="tahun_akademik" value="{{ $tahunAkademikModal }}" placeholder="cth: 2026/2027" class="figma-input" required>
             </div>
 
             <div class="figma-form-row">
                 <div class="figma-form-group" style="margin: 0;">
                     <label class="figma-form-label">Tanggal Mulai <span style="color:#DC2626">*</span></label>
-                    <input type="date" name="tanggal_mulai" value="{{ old('tanggal_mulai') }}" class="figma-input" required>
+                    <input type="date" name="tanggal_mulai" value="{{ $tanggalMulaiModal }}" class="figma-input" required>
                 </div>
                 <div class="figma-form-group" style="margin: 0;">
                     <label class="figma-form-label">Tanggal Selesai <span style="color:#DC2626">*</span></label>
-                    <input type="date" name="tanggal_selesai" value="{{ old('tanggal_selesai') }}" class="figma-input" required>
+                    <input type="date" name="tanggal_selesai" value="{{ $tanggalSelesaiModal }}" class="figma-input" required>
                 </div>
             </div>
 
             <div style="display: flex; align-items: center; gap: 8px; margin-top: 14px;">
-                <input type="checkbox" name="is_aktif" id="is_aktif_baru" value="1" {{ old('is_aktif') ? 'checked' : '' }}>
+                <input type="checkbox" name="is_aktif" id="is_aktif_baru" value="1" {{ $isAktifModal ? 'checked' : '' }}>
                 <label for="is_aktif_baru" style="font-size: 12.5px; font-weight: 600; color: var(--sim-brown-dark);">Langsung jadikan semester aktif</label>
             </div>
 
             <div style="display: flex; align-items: center; justify-content: flex-end; gap: 10px; margin-top: 24px;">
                 <button type="button" class="btn-figma-outline" onclick="closeModalTambah()">Batal</button>
                 <button type="submit" class="btn-figma-primary">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                        <polyline points="20 6 9 17 4 12"/>
-                    </svg>
-                    <span>Simpan</span>
+                    Simpan
                 </button>
             </div>
         </form>
     </div>
+</div>
 
 @endsection
 
@@ -555,10 +595,26 @@
     function closeModalTambah() {
         const modal = document.getElementById('modal-tambah-semester');
         const form = document.getElementById('form-tambah-semester');
+        const errorBox = document.getElementById('modal-tambah-error');
 
-        // Reset seluruh form (termasuk dropdown & input) saat modal ditutup/dibatal
+        // Kosongkan input & pesan error validasi saat modal ditutup/dibatalkan
         if (form) {
             form.reset();
+            const selectNama = form.querySelector('select[name="nama_periode"]');
+            const inputTahun = form.querySelector('input[name="tahun_akademik"]');
+            const inputMulai = form.querySelector('input[name="tanggal_mulai"]');
+            const inputSelesai = form.querySelector('input[name="tanggal_selesai"]');
+            const checkboxAktif = form.querySelector('input[name="is_aktif"]');
+
+            if (selectNama) selectNama.value = '';
+            if (inputTahun) inputTahun.value = '';
+            if (inputMulai) inputMulai.value = '';
+            if (inputSelesai) inputSelesai.value = '';
+            if (checkboxAktif) checkboxAktif.checked = false;
+        }
+
+        if (errorBox) {
+            errorBox.style.display = 'none';
         }
 
         modal.classList.remove('open');
@@ -568,9 +624,17 @@
     document.getElementById('modal-tambah-semester').addEventListener('click', function(e) {
         if (e.target === this) closeModalTambah();
     });
-    
+
     document.addEventListener('keydown', function(e) {
         if (e.key === 'Escape') closeModalTambah();
+    });
+
+    document.addEventListener('DOMContentLoaded', function () {
+        @if($errors->any() && old('_form_mode') === 'create')
+            openModalTambah();
+        @elseif($errors->any())
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        @endif
     });
 </script>
 @endpush

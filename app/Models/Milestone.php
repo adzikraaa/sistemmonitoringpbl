@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
+use App\Services\MilestoneMataKuliahSync;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Milestone extends Model
@@ -16,15 +18,30 @@ class Milestone extends Model
         'judul',
         'deskripsi',
         'urutan',
+        'tanggal_mulai',
         'deadline',
     ];
 
     protected function casts(): array
     {
         return [
+            'tanggal_mulai' => 'date',
             'deadline' => 'date',
-            'urutan'   => 'integer',
+            'urutan' => 'integer',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        static::created(function (Milestone $milestone) {
+            app(MilestoneMataKuliahSync::class)->forMilestone($milestone);
+        });
+
+        static::updated(function (Milestone $milestone) {
+            if ($milestone->wasChanged(['periode_id', 'urutan'])) {
+                app(MilestoneMataKuliahSync::class)->forMilestone($milestone);
+            }
+        });
     }
 
     public function periode(): BelongsTo
@@ -32,9 +49,14 @@ class Milestone extends Model
         return $this->belongsTo(Periode::class);
     }
 
-    public function deliverable(): HasMany
+    public function mataKuliah(): BelongsToMany
     {
-        return $this->hasMany(Deliverable::class);
+        return $this->belongsToMany(
+            MataKuliah::class,
+            'milestone_mata_kuliah',
+            'milestone_id',
+            'mata_kuliah_id'
+        )->withTimestamps();
     }
 
     public function logbookMilestone(): HasMany
@@ -42,18 +64,8 @@ class Milestone extends Model
         return $this->hasMany(LogbookMilestone::class);
     }
 
-    public function milestoneKelompok(): HasMany
+    public function penyelesaianMilestone(): HasMany
     {
-        return $this->hasMany(MilestoneKelompok::class);
-    }
-
-    public function penilaianKelompok(): HasMany
-    {
-        return $this->hasMany(PenilaianKelompok::class);
-    }
-
-    public function penilaianIndividu(): HasMany
-    {
-        return $this->hasMany(PenilaianIndividu::class);
+        return $this->hasMany(PenyelesaianMilestone::class);
     }
 }

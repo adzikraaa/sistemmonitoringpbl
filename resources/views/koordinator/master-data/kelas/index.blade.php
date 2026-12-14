@@ -488,7 +488,7 @@
     <div>
         <p class="figma-title-eyebrow">SIM-PBL / ADMINISTRASI PROGRAM</p>
         <h1 class="figma-title-h1">Master Data</h1>
-        <p class="figma-title-desc">Kelola struktur kelas dan hubungkan mata kuliah, mahasiswa, serta dosen koordinator.</p>
+        <p class="figma-title-desc">Kelola struktur kelas serta hubungan mahasiswa, mata kuliah, dan dosen pengampu.</p>
     </div>
 
     <button type="button" class="btn-figma-primary" onclick="openModalTambah()">
@@ -502,7 +502,7 @@
 
 {{-- ═══════════ 3. Tab Navigasi Sesuai Desain Figma ═══════════ --}}
 <div class="figma-subtabs">
-    <a href="#" class="figma-subtab">Mata Kuliah</a>
+    <a href="{{ route('koordinator.master-data.mata-kuliah') }}" class="figma-subtab">Mata Kuliah</a>
     <a href="{{ route('koordinator.master-data.kelas') }}" class="figma-subtab figma-subtab--active">Kelas</a>
     <a href="{{ route('koordinator.master-data.pengguna') }}" class="figma-subtab">Pengguna</a>
 </div>
@@ -523,7 +523,7 @@
                        name="search"
                        value="{{ request('search') }}"
                        class="figma-search-input"
-                       placeholder="Cari kelas atau dosen koordinator..."
+                       placeholder="Cari kelas atau dosen pengampu..."
                        autocomplete="off">
             </div>
 
@@ -578,8 +578,7 @@
                     $matkuls = $kelas->dosenPengampu->pluck('mataKuliah')->unique('id')->filter();
                     $totalSks = $matkuls->sum('sks');
                     $mhsCount = $kelas->mahasiswa->count();
-                    $tahunAngkatan = $kelas->periode ? substr($kelas->periode->tahun_akademik, 0, 4) : '2025';
-                    $dosenKoordinator = $kelas->dosenPengampu->first()?->dosen;
+                    $tahunAngkatan = $kelas->periode ? substr($kelas->periode->tahun_akademik, 0, 4) : '-';
                 @endphp
                 <tr class="{{ $isSelected ? 'row--selected' : '' }}" id="row-kelas-{{ $kelas->id }}">
                     {{-- 1. Nama Kelas --}}
@@ -602,18 +601,17 @@
                                 {{ $matkuls->map(fn($m) => strtoupper(substr(str_replace(' ', '', $m->nama_matkul), 0, 6)))->implode(' · ') }}
                             </div>
                             <div class="td-matkul-sub">
-                                {{ $matkuls->count() }} mata kuliah / {{ $totalSks > 0 ? $totalSks : 9 }} SKS
+                                {{ $matkuls->count() }} mata kuliah / {{ $totalSks }} SKS
                             </div>
                         @else
-                            {{-- Fallback representasi mata kuliah sesuai desain Figma --}}
-                            <div class="td-matkul-code">SIB301 · SIB302 · SIB303</div>
-                            <div class="td-matkul-sub">3 mata kuliah / 9 SKS</div>
+                            <div class="td-matkul-code" style="color: var(--sim-text-muted);">Belum ada mata kuliah</div>
+                            <div class="td-matkul-sub">Atur melalui Penugasan Dosen</div>
                         @endif
                     </td>
 
                     {{-- 4. Jumlah Mahasiswa --}}
                     <td>
-                        <div class="td-mahasiswa-num">{{ $mhsCount > 0 ? $mhsCount : 24 }}</div>
+                        <div class="td-mahasiswa-num">{{ $mhsCount }}</div>
                     </td>
 
                     {{-- 5. Status --}}
@@ -634,8 +632,7 @@
                                     onclick="pilihKelasEdit(
                                         {{ $kelas->id }},
                                         '{{ addslashes($kelas->nama_kelas) }}',
-                                        '{{ addslashes($kelas->prodi ?? 'D4 Sistem Informasi Bisnis') }}',
-                                        '{{ $dosenKoordinator?->id ?? '' }}'
+                                        '{{ addslashes($kelas->prodi ?? 'D4 Sistem Informasi Bisnis') }}'
                                     )">
                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                                     <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
@@ -722,16 +719,15 @@
 {{-- Form Edit Kelas --}}
 @php
     $currentKelas = $selectedKelas;
-    $namaCurrentKelas = $currentKelas?->nama_kelas ?? 'SIB 3C';
+    $namaCurrentKelas = $currentKelas?->nama_kelas ?? '-';
     $prodiCurrentKelas = $currentKelas?->prodi ?? 'D4 Sistem Informasi Bisnis';
-    $dosenCurrentKelas = $currentKelas?->dosenPengampu?->first()?->dosen;
 @endphp
 
 <div class="figma-edit-section" id="section-edit-kelas">
     {{-- ── 6. Form Edit Kelas ── --}}
     <div class="figma-card">
         <h2 class="figma-card-title" id="edit-card-title">Edit kelas {{ $namaCurrentKelas }}</h2>
-        <p class="figma-card-subtitle">Dosen koordinator dipilih dari pengguna berperan Dosen yang aktif.</p>
+        <p class="figma-card-subtitle">Mahasiswa mengikuti kelas pada data pengguna. Dosen pengampu diatur per mata kuliah.</p>
 
         <form method="POST"
               id="form-edit-kelas"
@@ -739,7 +735,7 @@
             @csrf
             @method('PUT')
 
-            {{-- Row 1: Nama Kelas & Angkatan --}}
+            {{-- Row 1: Nama Kelas --}}
             <div class="figma-form-row">
                 <div class="figma-form-group" style="margin: 0;">
                     <label class="figma-form-label" for="input-edit-nama">Nama kelas</label>
@@ -751,17 +747,6 @@
                            required maxlength="50">
                 </div>
 
-                <div class="figma-form-group" style="margin: 0;">
-                    <label class="figma-form-label" for="select-edit-angkatan">Angkatan</label>
-                    <select id="select-edit-angkatan" name="periode_id" class="figma-input-select" required>
-                        @foreach($periodeList as $p)
-                            @php $thn = substr($p->tahun_akademik, 0, 4); @endphp
-                            <option value="{{ $p->id }}" {{ ($currentKelas && $currentKelas->periode_id == $p->id) || $thn === '2025' ? 'selected' : '' }}>
-                                {{ $thn }}
-                            </option>
-                        @endforeach
-                    </select>
-                </div>
             </div>
 
             {{-- Row 2: Program Studi --}}
@@ -777,23 +762,6 @@
                     <option value="D3 Manajemen Informatika" {{ $prodiCurrentKelas === 'D3 Manajemen Informatika' ? 'selected' : '' }}>
                         D3 Manajemen Informatika
                     </option>
-                </select>
-            </div>
-
-            {{-- Row 3: Dosen Koordinator --}}
-            <div class="figma-form-group">
-                <label class="figma-form-label" for="select-edit-dosen">Dosen koordinator</label>
-                <select id="select-edit-dosen" name="dosen_id" class="figma-input-select">
-                    <option value="">— Pilih Dosen Koordinator —</option>
-                    @foreach($dosenList as $dsn)
-                        <option value="{{ $dsn->id }}" {{ ($dosenCurrentKelas && $dosenCurrentKelas->id == $dsn->id) ? 'selected' : '' }}>
-                            {{ $dsn->nidn ?? ('DSN-' . str_pad($dsn->id, 3, '0', STR_PAD_LEFT)) }} · {{ $dsn->nama }}
-                        </option>
-                    @endforeach
-                    {{-- Opsi pelengkap jika database belum memiliki data dosen spesifik --}}
-                    @if($dosenList->isEmpty())
-                        <option value="" selected>DSN-003 · Bambang Pratama, M.Kom.</option>
-                    @endif
                 </select>
             </div>
 
@@ -853,17 +821,9 @@
                 </select>
             </div>
 
-            <div class="figma-form-group">
-                <label class="figma-form-label" for="t-dosen">Dosen koordinator</label>
-                <select id="t-dosen" name="dosen_id" class="figma-input-select">
-                    <option value="">— Pilih Dosen Koordinator —</option>
-                    @foreach($dosenList as $dsn)
-                        <option value="{{ $dsn->id }}">
-                            {{ $dsn->nidn ?? ('DSN-' . str_pad($dsn->id, 3, '0', STR_PAD_LEFT)) }} · {{ $dsn->nama }}
-                        </option>
-                    @endforeach
-                </select>
-            </div>
+            <p style="font-size: 12px; color: var(--sim-text-muted); margin: 0;">
+                Setelah kelas disimpan, Anda akan diarahkan untuk memilih dosen pengampu pada setiap mata kuliah.
+            </p>
 
             <div class="figma-form-actions" style="margin-top: 24px;">
                 <button type="button" class="btn-figma-outline" onclick="closeModalTambah()">
@@ -885,7 +845,7 @@
 @push('scripts')
 <script>
     // ── Fungsi Interaktif Edit Kelas dari Baris Tabel ──
-    function pilihKelasEdit(id, nama, prodi, dosenId) {
+    function pilihKelasEdit(id, nama, prodi) {
         // Update header form edit
         document.getElementById('edit-card-title').textContent = 'Edit kelas ' + nama;
         document.getElementById('form-edit-kelas').action = '/koordinator/master-data/kelas/' + id;
@@ -900,19 +860,6 @@
                 selProdi.selectedIndex = i;
                 break;
             }
-        }
-
-        // Select dosen
-        const selDosen = document.getElementById('select-edit-dosen');
-        if (dosenId) {
-            for (let i = 0; i < selDosen.options.length; i++) {
-                if (selDosen.options[i].value == dosenId) {
-                    selDosen.selectedIndex = i;
-                    break;
-                }
-            }
-        } else {
-            selDosen.selectedIndex = 0;
         }
 
         // Highlight baris yang dipilih

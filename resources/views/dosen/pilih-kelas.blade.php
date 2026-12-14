@@ -3,6 +3,7 @@
 @section('title', 'Pilih Kelas')
 @section('meta_description', 'Pilih kelas aktif untuk masuk ke ruang kerja dosen SIM-PBL.')
 
+
 @section('content')
 <div class="sim-page-header" style="padding-top: 28px; padding-bottom: 18px;">
     <div class="sim-page-header__left" style="flex:1; min-width:0;">
@@ -32,22 +33,6 @@
         @endif
     </div>
 @endif
-
-<div class="sim-dosen-banner sim-dosen-banner--soft">
-    <div class="sim-dosen-banner__content">
-        <div class="sim-dosen-banner__label">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width:14px;height:14px;">
-                <rect x="3" y="4" width="18" height="18" rx="2"></rect>
-                <path d="M16 2v4M8 2v4M3 10h18"></path>
-            </svg>
-            Periode Ganjil Berjalan
-        </div>
-        <div class="sim-dosen-banner__meta">
-            Total kelas yang ditugaskan: <strong>{{ count($kelasList) }} kelas</strong>
-        </div>
-    </div>
-    <button type="button" class="sim-dosen-banner__button">Ganti Semester</button>
-</div>
 
 <section class="sim-dosen-grid" id="kelas-grid">
     @foreach ($kelasList as $kelas)

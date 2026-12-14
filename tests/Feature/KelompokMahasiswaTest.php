@@ -41,11 +41,11 @@ class KelompokMahasiswaTest extends TestCase
             ->get(route('mahasiswa.kelompok'))
             ->assertOk()
             ->assertSee('Kelompok Aplikasi Kampus')
-            ->assertSee('Dosen pengampu')
+            ->assertSee('DOSEN PENGAMPU')
             ->assertSee('Dosen Pengampu Uji')
             ->assertSee('Ketua')
-            ->assertDontSee('JADWAL MILESTONE')
-            ->assertDontSee('65%');
+            ->assertDontSee('MILESTONE PERIODE')
+            ->assertDontSee('Progress keseluruhan');
 
         $kelompok->mahasiswa()->detach($mahasiswa);
         $this->get(route('mahasiswa.kelompok'))

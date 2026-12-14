@@ -47,28 +47,6 @@
     margin: 0;
 }
 
-/* Refresh button */
-.dd-refresh-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 9px 18px;
-    background: #fff;
-    border: 1.5px solid #CFC7BC;
-    border-radius: 10px;
-    color: #2D2621;
-    font-size: 13.5px;
-    font-weight: 600;
-    font-family: 'Inter', sans-serif;
-    cursor: pointer;
-    white-space: nowrap;
-    flex-shrink: 0;
-    align-self: flex-start;
-    margin-top: 8px;
-    transition: background .15s, border-color .15s;
-    text-decoration: none;
-}
-.dd-refresh-btn:hover { background: #F5EFE6; border-color: #B5AA9C; }
 
 /* ── Summary grid ─────────────────────────────────────────────────── */
 .dd-summary-grid {
@@ -475,6 +453,12 @@
     .dd-greeting { font-size: 28px; }
     .dd-peta-header { flex-direction: column; align-items: flex-start; }
 }
+
+@media (max-width: 480px) {
+    .dd-summary-grid { grid-template-columns: 1fr; }
+    .dd-peta-card { padding: 18px 16px; }
+    .dd-tabs { width: 100%; overflow-x: auto; }
+}
 </style>
 @endpush
 
@@ -500,13 +484,6 @@
             </h1>
             <p class="dd-subtitle">Ringkasan kelompok yang membutuhkan perhatianmu hari ini.</p>
         </div>
-        <button class="dd-refresh-btn" onclick="window.location.reload()">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                <polyline points="23 4 23 10 17 10"/>
-                <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
-            </svg>
-            Perbarui data
-        </button>
     </div>
 
     {{-- ── 4 Stat Cards ────────────────────────────────────────────── --}}
@@ -566,70 +543,72 @@
             </div>
         </div>
 
-        <table class="dd-table">
-            <thead>
-                <tr>
-                    <th>KELOMPOK</th>
-                    <th>PROYEK</th>
-                    <th>PROGRES</th>
-                    <th>STATUS</th>
-                    <th>UPDATE TERAKHIR</th>
-                </tr>
-            </thead>
-            <tbody id="kelompokBody">
-                @forelse($kelompokData ?? [] as $k)
-                @php
-                    $status = strtolower($k['status'] ?? 'berjalan');
-                    $progress = $k['progress'] ?? 0;
-                    $barColor = match($status) {
-                        'berjalan' => '#4A7C59',
-                        'terlambat' => '#B8934A',
-                        'selesai'  => '#5C4B35',
-                        default    => '#4A7C59',
-                    };
-                    $statusLabel = match($status) {
-                        'berjalan' => 'Berjalan',
-                        'terlambat' => 'Terlambat',
-                        'selesai'  => 'Selesai',
-                        default    => ucfirst($status),
-                    };
-                @endphp
-                <tr data-status="{{ $status }}">
-                    <td>
-                        <p class="dd-kelompok-name">{{ $k['nama'] ?? 'Kelompok' }}</p>
-                        <p class="dd-kelompok-kelas">#{{ $k['kelas'] ?? '-' }}</p>
-                    </td>
-                    <td>{{ $k['proyek'] ?? '-' }}</td>
-                    <td>
-                        <div class="dd-progress-wrap">
-                            <span class="dd-progress-pct">{{ $progress }}%</span>
-                            <div class="dd-progress-bar-bg">
-                                <div class="dd-progress-bar-fill"
-                                     style="width: {{ $progress }}%; background: {{ $barColor }};"></div>
+        <div style="overflow-x: auto; -webkit-overflow-scrolling: touch; width: 100%;">
+            <table class="dd-table" style="min-width: 540px;">
+                <thead>
+                    <tr>
+                        <th>KELOMPOK</th>
+                        <th>PROYEK</th>
+                        <th>PROGRES</th>
+                        <th>STATUS</th>
+                        <th>UPDATE TERAKHIR</th>
+                    </tr>
+                </thead>
+                <tbody id="kelompokBody">
+                    @forelse($kelompokData ?? [] as $k)
+                    @php
+                        $status = strtolower($k['status'] ?? 'berjalan');
+                        $progress = $k['progress'] ?? 0;
+                        $barColor = match($status) {
+                            'berjalan' => '#4A7C59',
+                            'terlambat' => '#B8934A',
+                            'selesai'  => '#5C4B35',
+                            default    => '#4A7C59',
+                        };
+                        $statusLabel = match($status) {
+                            'berjalan' => 'Berjalan',
+                            'terlambat' => 'Terlambat',
+                            'selesai'  => 'Selesai',
+                            default    => ucfirst($status),
+                        };
+                    @endphp
+                    <tr data-status="{{ $status }}">
+                        <td>
+                            <a class="dd-kelompok-name hover:underline" href="{{ route('dosen.kelompok.show', $k['id']) }}">{{ $k['nama'] ?? 'Kelompok' }}</a>
+                            <p class="dd-kelompok-kelas">#{{ $k['kelas'] ?? '-' }}</p>
+                        </td>
+                        <td>{{ $k['proyek'] ?? '-' }}</td>
+                        <td>
+                            <div class="dd-progress-wrap">
+                                <span class="dd-progress-pct">{{ $progress }}%</span>
+                                <div class="dd-progress-bar-bg">
+                                    <div class="dd-progress-bar-fill"
+                                         style="width: {{ $progress }}%; background: {{ $barColor }};"></div>
+                                </div>
                             </div>
-                        </div>
-                    </td>
-                    <td>
-                        <span class="dd-badge dd-badge--{{ $status }}">
-                            <span class="dd-badge-dot"></span>
-                            {{ $statusLabel }}
-                        </span>
-                    </td>
-                    <td class="dd-time">
-                        @if(isset($k['last_update']) && $k['last_update'] instanceof \Carbon\Carbon)
-                            {{ $k['last_update']->diffForHumans() }}
-                        @else
-                            {{ $k['last_update'] ?? '-' }}
-                        @endif
-                    </td>
-                </tr>
-                @empty
-                <tr class="dd-empty-row">
-                    <td colspan="5">Belum ada kelompok bimbingan untuk ditampilkan.</td>
-                </tr>
-                @endforelse
-            </tbody>
-        </table>
+                        </td>
+                        <td>
+                            <span class="dd-badge dd-badge--{{ $status }}">
+                                <span class="dd-badge-dot"></span>
+                                {{ $statusLabel }}
+                            </span>
+                        </td>
+                        <td class="dd-time">
+                            @if(isset($k['last_update']) && $k['last_update'] instanceof \Carbon\Carbon)
+                                {{ $k['last_update']->diffForHumans() }}
+                            @else
+                                {{ $k['last_update'] ?? '-' }}
+                            @endif
+                        </td>
+                    </tr>
+                    @empty
+                    <tr class="dd-empty-row">
+                        <td colspan="5">Belum ada kelompok bimbingan untuk ditampilkan.</td>
+                    </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
 
     </div>
 
@@ -646,12 +625,17 @@
             @if(!empty($sinyalKelompok))
                 <h3 class="dd-sinyal-title">Satu kelompok<br>perlu disapa.</h3>
                 <p class="dd-sinyal-desc">
-                    {{ $sinyalKelompok['nama'] ?? 'Kelompok ini' }} belum mengirim pembaruan
-                    sejak {{ $sinyalKelompok['hari_lalu'] ?? 3 }} hari lalu.
+                    @if($sinyalKelompok['has_update'])
+                        Pembaruan terakhir {{ $sinyalKelompok['nama'] }} dikirim
+                        {{ $sinyalKelompok['hari_lalu'] }} hari lalu.
+                    @else
+                        {{ $sinyalKelompok['nama'] }} belum pernah mengirim pembaruan sejak terdaftar
+                        {{ $sinyalKelompok['hari_lalu'] }} hari lalu.
+                    @endif
                     Sedikit pertanyaan mungkin cukup untuk membantu mereka
                     kembali menemukan ritmenya.
                 </p>
-                <button class="dd-sinyal-btn">Kirim pengingat →</button>
+                <a class="dd-sinyal-btn" href="{{ route('dosen.kelompok.show', $sinyalKelompok['id']) }}">Lihat kelompok →</a>
             @else
                 <h3 class="dd-sinyal-empty-title">Semua kelompok<br>aktif minggu ini! 🎉</h3>
             @endif
@@ -663,7 +647,7 @@
 
             <ul class="dd-review-list">
                 @forelse($pendingReviews ?? [] as $review)
-                <li class="dd-review-item">
+                <li class="dd-review-item" data-url="{{ $review['url'] ?? '#' }}" onclick="if (this.dataset.url &amp;&amp; this.dataset.url !== '#') { window.location.href = this.dataset.url; }" style="cursor: pointer;">
                     <div class="dd-review-icon">
                         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B8934A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                             <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>

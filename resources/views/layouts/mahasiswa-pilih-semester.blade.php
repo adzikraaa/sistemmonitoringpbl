@@ -36,7 +36,7 @@
         <div class="sim-sidebar__footer">
             <form method="POST" action="{{ route('logout') }}">
                 @csrf
-                <button type="submit" class="sim-sidebar__logout" style="width:100%;background:none;border:none;cursor:pointer;text-align:left;">
+                <button type="submit" class="sim-sidebar__logout" style="width:100%;background:none;border:none;cursor:pointer;text-align:left;font-family:inherit;font-size:inherit;">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
                     Keluar
                 </button>
@@ -56,15 +56,34 @@
                 <span class="sim-header__breadcrumb-current" style="color: var(--sim-brown-warm);">Pilih Semester</span>
             </div>
             <div class="sim-header__user">
-                <a href="{{ route('mahasiswa.notifikasi') }}" class="sim-header__notif" title="Notifikasi">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-                    <span class="sim-header__notif-dot"></span>
-                </a>
+                <form action="{{ route('mahasiswa.notifikasi.baca-semua') }}" method="POST" style="margin:0;">
+                    @csrf
+                    <input type="hidden" name="buka_notifikasi" value="1">
+                    <button type="submit" class="sim-header__notif" title="{{ $unreadMhsNotifCount ?? 0 }} notifikasi belum dibaca" style="border:0;padding:0;position: relative;" aria-label="Buka notifikasi">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+                        @if(($unreadMhsNotifCount ?? 0) > 0)
+                            <span aria-label="{{ $unreadMhsNotifCount }} notifikasi belum dibaca" style="position:absolute;top:2px;right:0;min-width:17px;height:17px;padding:0 4px;display:flex;align-items:center;justify-content:center;background:#DC2626;color:#fff;border:2px solid #fff;border-radius:999px;font-size:9px;font-weight:700;line-height:1;box-sizing:border-box;">
+                                {{ $unreadMhsNotifCount > 99 ? '99+' : $unreadMhsNotifCount }}
+                            </span>
+                        @endif
+                    </button>
+                </form>
                 <div class="sim-header__user-avatar">{{ strtoupper(substr($userName ?? 'MT', 0, 2)) }}</div>
                 <div class="sim-header__user-info">
                     <span class="sim-header__user-name">{{ $userName ?? 'Mahasiswa' }}</span>
                     <span class="sim-header__user-role">{{ $userNim ?? '244107060105' }} · {{ $userKelas ?? 'SIB 3B' }}</span>
                 </div>
+                {{-- Tombol Keluar Cepat untuk Mobile/Tablet --}}
+                <form method="POST" action="{{ route('logout') }}" style="margin: 0;">
+                    @csrf
+                    <button type="submit" class="sim-header__logout-mobile" title="Keluar" aria-label="Keluar">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+                            <polyline points="16 17 21 12 16 7"/>
+                            <line x1="21" y1="12" x2="9" y2="12"/>
+                        </svg>
+                    </button>
+                </form>
             </div>
         </header>
 

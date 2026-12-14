@@ -628,11 +628,14 @@
                 @php
                     $kelasTerhubung = $mk->dosenPengampu->pluck('kelas.nama_kelas')->unique()->filter()->values();
                     $kelasCount = $kelasTerhubung->count();
+                    $kodeValue = $mk->kode ?? '';
+                    $kodeLabel = $kodeValue !== '' ? strtoupper($kodeValue) : '-';
+                    $semesterValue = $mk->semester ?? 'null';
                 @endphp
                 <tr id="row-mk-{{ $mk->id }}">
                     {{-- 1. Kode --}}
                     <td>
-                        <div class="td-mk-code">{{ strtoupper($mk->kode) }}</div>
+                        <div class="td-mk-code">{{ $kodeLabel }}</div>
                     </td>
 
                     {{-- 2. Mata Kuliah --}}
@@ -648,7 +651,7 @@
 
                     {{-- 4. Semester --}}
                     <td>
-                        <div class="td-mk-semester">{{ $mk->semester }}</div>
+                        <div class="td-mk-semester">{{ $mk->semester ?? '-' }}</div>
                     </td>
 
                     {{-- 5. Status --}}
@@ -666,6 +669,7 @@
                             <div class="td-mk-kelas-sub">{{ $kelasCount }} kelas terhubung</div>
                         @else
                             <div class="td-mk-kelas" style="color: var(--sim-text-muted);">Belum ada kelas</div>
+                            <a href="{{ route('koordinator.penugasan-dosen.index') }}" class="td-mk-kelas-sub" style="color: var(--sim-brown-btn);">Atur penugasan dosen</a>
                         @endif
                     </td>
 
@@ -675,15 +679,14 @@
                             {{-- Edit --}}
                             <button type="button"
                                     class="figma-action-btn"
-                                    title="Edit mata kuliah {{ strtoupper($mk->kode) }}"
+                                    title="Edit mata kuliah {{ $kodeLabel }}"
                                     onclick="pilihMkEdit(
                                         {{ $mk->id }},
-                                        '{{ addslashes(strtoupper($mk->kode)) }}',
+                                        '{{ addslashes($kodeValue) }}',
                                         '{{ addslashes($mk->nama_matkul) }}',
                                         {{ $mk->sks }},
-                                        {{ $mk->semester }},
-                                        {{ $mk->is_aktif ? 'true' : 'false' }},
-                                        '{{ $kelasTerhubung->implode(',') }}'
+                                        {{ $semesterValue }},
+                                        {{ $mk->is_aktif ? 'true' : 'false' }}
                                     )">
                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                                     <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
@@ -711,7 +714,7 @@
                             </form>
 
                             {{-- Hapus --}}
-                            <form method="POST" action="{{ route('koordinator.master-data.mata-kuliah.destroy', $mk) }}" style="display: inline; margin: 0;" onsubmit="return confirm('Yakin ingin menghapus mata kuliah {{ addslashes(strtoupper($mk->kode)) }}? Data penugasan dosen terkait juga akan ikut terhapus.')">
+                            <form method="POST" action="{{ route('koordinator.master-data.mata-kuliah.destroy', $mk) }}" style="display: inline; margin: 0;" onsubmit="return confirm('Yakin ingin menghapus mata kuliah {{ addslashes($kodeLabel) }}? Data penugasan dosen terkait juga akan ikut terhapus.')">
                                 @csrf
                                 @method('DELETE')
                                 <button type="submit" class="figma-action-btn" title="Hapus mata kuliah">
@@ -761,7 +764,13 @@
                 </a>
             @endif
 
-            <span class="figma-page-number">{{ $mataKuliahList->currentPage() }}</span>
+            @foreach(range(1, max(1, $mataKuliahList->lastPage())) as $page)
+                @if($page == $mataKuliahList->currentPage())
+                    <span class="figma-page-number">{{ $page }}</span>
+                @else
+                    <a href="{{ $mataKuliahList->url($page) }}" class="figma-pager-btn" style="text-decoration:none; font-weight:600; font-size:12px;">{{ $page }}</a>
+                @endif
+            @endforeach
 
             <span style="font-size: 12.5px; color: var(--sim-text-muted);">
                 dari {{ max(1, $mataKuliahList->lastPage()) }}
@@ -785,14 +794,14 @@
 <div class="figma-bottom-grid" id="section-edit-mk">
     {{-- ── Form Edit Mata Kuliah ── --}}
     <div class="figma-card">
-        <h2 class="figma-card-title" id="edit-mk-title">Edit mata kuliah</h2>
-        <p class="figma-card-subtitle" id="edit-mk-subtitle">Pilih mata kuliah dari tabel untuk mengedit.</p>
+        <h2 class="figma-card-title" id="edit-mk-title">Tambah / Edit mata kuliah</h2>
+        <p class="figma-card-subtitle" id="edit-mk-subtitle">Pilih mata kuliah dari tabel untuk mengedit, atau isi form berikut untuk menambah mata kuliah baru.</p>
 
         <form method="POST"
               id="form-edit-mk"
-              action="{{ '#' }}">
+              action="{{ route('koordinator.master-data.mata-kuliah.store') }}">
             @csrf
-            @method('PUT')
+            <div id="edit-mk-method-container"></div>
 
             {{-- Row 1: Kode & Nama Mata Kuliah --}}
             <div class="figma-form-row">
@@ -910,14 +919,10 @@
                 </select>
             </div>
 
-            <div class="figma-form-group">
-                <label class="figma-form-label" for="t-kelas">Kelas yang terhubung</label>
-                <select id="t-kelas" name="kelas_id[]" class="figma-input-select" multiple size="4">
-                    @foreach($kelasList as $kls)
-                        <option value="{{ $kls->id }}">{{ $kls->nama_kelas }}</option>
-                    @endforeach
-                </select>
-                <p style="font-size: 11px; color: var(--sim-text-muted); margin-top: 6px;">Tekan Ctrl (Windows) / Cmd (Mac) untuk memilih lebih dari satu kelas.</p>
+            <div class="figma-form-group" style="font-size: 12px; color: var(--sim-text-muted);">
+                Hubungan mata kuliah dengan kelas mengikuti
+                <a href="{{ route('koordinator.penugasan-dosen.index') }}" style="color: var(--sim-brown-btn); font-weight: 600;">Penugasan Dosen</a>
+                agar setiap kelas selalu memiliki dosen pengampu yang jelas.
             </div>
 
             <div class="figma-form-actions" style="margin-top: 24px;">
@@ -940,18 +945,24 @@
 @push('scripts')
 <script>
     {{-- Fungsi Interaktif Edit Mata Kuliah dari Baris Tabel --}}
-    function pilihMkEdit(id, kode, nama, sks, semester, isAktif, kelasList) {
+    function pilihMkEdit(id, kode, nama, sks, semester, isAktif) {
+        const kodeLabel = kode || '(tanpa kode)';
         // Update header form edit
-        document.getElementById('edit-mk-title').textContent = 'Edit mata kuliah ' + kode;
+        document.getElementById('edit-mk-title').textContent = 'Edit mata kuliah ' + kodeLabel;
         document.getElementById('form-edit-mk').action = '/koordinator/master-data/mata-kuliah/' + id;
-        document.getElementById('edit-mk-subtitle').textContent = 'Dipilih: ' + kode + ' · Perubahan tidak menghapus riwayat proyek.';
+        document.getElementById('edit-mk-method-container').innerHTML = '<input type="hidden" name="_method" value="PUT">';
+        document.getElementById('edit-mk-subtitle').textContent = 'Dipilih: ' + kodeLabel + ' · Perubahan tidak menghapus riwayat proyek.';
 
         // Update value form
         document.getElementById('input-edit-kode').value = kode;
         document.getElementById('input-edit-nama').value = nama;
         document.getElementById('input-edit-sks').value = sks;
-        document.getElementById('select-edit-semester').value = semester;
+        document.getElementById('select-edit-semester').value = semester === null ? '' : semester;
         document.getElementById('select-edit-status').value = isAktif ? '1' : '0';
+
+        // Update button text
+        const btnSubmit = document.querySelector('#form-edit-mk button[type="submit"] span');
+        if (btnSubmit) btnSubmit.textContent = 'Simpan perubahan';
 
         // Highlight baris yang dipilih
         document.querySelectorAll('.figma-table tbody tr').forEach(tr => tr.classList.remove('row--selected'));
@@ -964,9 +975,12 @@
 
     function resetFormMk() {
         document.getElementById('form-edit-mk').reset();
-        document.getElementById('form-edit-mk').action = '#';
-        document.getElementById('edit-mk-title').textContent = 'Edit mata kuliah';
-        document.getElementById('edit-mk-subtitle').textContent = 'Pilih mata kuliah dari tabel untuk mengedit.';
+        document.getElementById('form-edit-mk').action = '{{ route("koordinator.master-data.mata-kuliah.store") }}';
+        document.getElementById('edit-mk-method-container').innerHTML = '';
+        document.getElementById('edit-mk-title').textContent = 'Tambah / Edit mata kuliah';
+        document.getElementById('edit-mk-subtitle').textContent = 'Pilih mata kuliah dari tabel untuk mengedit, atau isi form berikut untuk menambah mata kuliah baru.';
+        const btnSubmit = document.querySelector('#form-edit-mk button[type="submit"] span');
+        if (btnSubmit) btnSubmit.textContent = 'Simpan mata kuliah';
         document.querySelectorAll('.figma-table tbody tr').forEach(tr => tr.classList.remove('row--selected'));
     }
 
